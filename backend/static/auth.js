@@ -29,7 +29,7 @@
   let sb = null, cfg = null, profile = null;
 
   const css = `#nfa{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 20% 10%,#4a2a17,#1d1613 60%);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
-  #nfa .box{background:#fffdfa;border-radius:20px;max-width:420px;width:100%;padding:24px;box-shadow:0 30px 80px #0008;color:#201a16}
+  #nfa{overflow:auto}#nfa .box{background:#fffdfa;border-radius:20px;max-width:420px;width:100%;padding:24px;margin:auto;box-shadow:0 30px 80px #0008;color:#201a16}
   #nfa .lg{width:44px;height:44px;border-radius:12px;background:radial-gradient(circle at 30% 30%,#fbbf24,#ea580c 55%,#9a3412);display:grid;place-items:center;color:#fff;font-weight:700;margin-bottom:10px}
   #nfa h2{margin:0 0 14px;font-size:19px}#nfa .tb{display:flex;background:#f1ebe3;border-radius:12px;padding:4px;margin-bottom:14px}
   #nfa .tb button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;color:#6e635a}
@@ -55,6 +55,17 @@
     return el;
   }
   const close = () => { const e = document.getElementById("nfa"); if (e) e.remove(); };
+  const ERR = {
+    th: { "Invalid login credentials": "อีเมลหรือรหัสผ่านไม่ถูกต้อง", "Email not confirmed": "ยังไม่ได้ยืนยันอีเมล กรุณาเปิดลิงก์ในอีเมลที่ระบบส่งไป",
+      "User already registered": "อีเมลนี้สมัครไว้แล้ว ใช้แท็บเข้าสู่ระบบ", "Password should be at least": "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร",
+      "Unable to validate email address": "รูปแบบอีเมลไม่ถูกต้อง", "rate limit": "ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่",
+      "Failed to fetch": "เชื่อมต่อ Supabase ไม่ได้ ตรวจอินเทอร์เน็ต หรือค่า SUPABASE_URL ของระบบ", "ISO-8859-1": "ค่าคีย์ Supabase ของระบบมีตัวอักษรที่ไม่ถูกต้อง (แจ้งผู้ดูแลระบบ)",
+      "provider is not enabled": "ยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google" },
+    en: { "Failed to fetch": "Cannot reach Supabase: check the connection or the server's SUPABASE_URL", "ISO-8859-1": "The server's Supabase key contains invalid characters (tell the administrator)" } };
+  const nice = e => { const m = (e && (e.message || e.msg)) || String(e); const d = ERR[lang()] || {};
+    const w = m.match(/only request this after (\d+) second/);
+    if (w) return lang() === "th" ? `กดซ้ำเร็วเกินไป ระบบกันการส่งซ้ำเพื่อความปลอดภัย รออีก ${w[1]} วินาที แล้วลองใหม่ (ถ้าสมัครไปแล้ว ให้ใช้แท็บเข้าสู่ระบบ)` : `Too many requests. Wait ${w[1]} seconds and try again (if you already signed up, use Sign in)`;
+    for (const k in d) if (m.includes(k)) return d[k]; return m; };
   const msg = (el, k, m) => { const x = el.querySelector(".msg"); x.className = "msg on " + k; x.textContent = m; };
 
   function loginForm(mode = "in") {
@@ -65,30 +76,40 @@
           <label>${t("email")}</label><input type="email" id="a_em" autocomplete="email"><label>${t("pw")}</label><input type="password" id="a_pw" autocomplete="${mode === "up" ? "new-password" : "current-password"}">
           ${mode === "up" ? `<div class="cb"><input type="checkbox" id="a_cs"><span>${t("consent")}</span></div>` : `<div class="ln"><a href="#" id="a_fg">${t("forgot")}</a></div>`}
           <button class="go" id="a_go">${mode === "up" ? t("up") : t("in")}</button>
-          <div class="or">${t("or")}</div><button class="alt" id="a_gg">G · ${t("google")}</button><div class="msg"></div>`);
+          ${cfg && cfg.google ? `<div class="or">${t("or")}</div><button class="alt" id="a_gg">G · ${t("google")}</button>` : ""}<div class="msg"></div>`);
         el.addEventListener("relang", draw, { once: true });
         el.querySelectorAll(".tb button").forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
         const em = () => el.querySelector("#a_em").value.trim(), pw = () => el.querySelector("#a_pw").value;
-        el.querySelector("#a_go").onclick = async () => {
+        el.querySelectorAll("input").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") el.querySelector("#a_go").click(); }));
+        const go = el.querySelector("#a_go");
+        go.onclick = async () => {
+          if (go.disabled) return;                      // no double submit (Supabase rate-limits repeats)
+          go.disabled = true; const label = go.textContent; go.textContent = "…";
+          try { await submit(); } finally { if (go.isConnected) { go.disabled = false; go.textContent = label; } }
+        };
+        const submit = async () => {
           if (mode === "up") {
             const name = el.querySelector("#a_name").value.trim();
             if (!name) return msg(el, "err", t("needName"));
             if (!el.querySelector("#a_cs").checked) return msg(el, "err", t("needConsent"));
-            const { data, error } = await sb.auth.signUp({ email: em(), password: pw(), options: { emailRedirectTo: location.href,
-              data: { full_name: name, agency: el.querySelector("#a_ag").value.trim(), consent_at: new Date().toISOString() } } });
-            if (error) return msg(el, "err", error.message);
+            let data, error;
+            try { ({ data, error } = await sb.auth.signUp({ email: em(), password: pw(), options: { emailRedirectTo: location.href,
+              data: { full_name: name, agency: el.querySelector("#a_ag").value.trim(), consent_at: new Date().toISOString() } } })); } catch (e) { error = e; }
+            if (error) return msg(el, "err", nice(error));
             if (data.session) resolve(data.session); else msg(el, "ok", t("checkMail"));
           } else {
-            const { data, error } = await sb.auth.signInWithPassword({ email: em(), password: pw() });
-            if (error) return msg(el, "err", error.message);
+            let data, error;
+            try { ({ data, error } = await sb.auth.signInWithPassword({ email: em(), password: pw() })); } catch (e) { error = e; }
+            if (error) return msg(el, "err", nice(error));
             resolve(data.session);
           }
         };
-        el.querySelector("#a_gg").onclick = () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.href } });
+        const gg = el.querySelector("#a_gg");
+        if (gg) gg.onclick = async () => { const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.href } }); if (error) msg(el, "err", nice(error)); };
         const fg = el.querySelector("#a_fg");
         if (fg) fg.onclick = async e => { e.preventDefault(); if (!em()) return msg(el, "err", t("email"));
           const { error } = await sb.auth.resetPasswordForEmail(em(), { redirectTo: location.origin + location.pathname });
-          error ? msg(el, "err", error.message) : msg(el, "ok", t("resetSent")); };
+          error ? msg(el, "err", nice(error)) : msg(el, "ok", t("resetSent")); };
       };
       draw();
     });
@@ -128,16 +149,29 @@
   async function init(opts = {}) {
     cfg = await fetch("/api/config").then(r => r.json()).catch(() => ({ auth: true, offline: true, ...(JSON.parse(localStorage.getItem("nf_cfg") || "{}")) }));
     if (!cfg.offline) try { localStorage.setItem("nf_cfg", JSON.stringify(cfg)); } catch (e) {}
+    if (cfg.problems && cfg.problems.length) {
+      shell(`<h2>⚠️ ${lang() === "th" ? "ตั้งค่าระบบไม่ถูกต้อง" : "Server configuration error"}</h2><p style="color:#6e635a;font-size:13.5px">${lang() === "th" ? "ผู้ดูแลระบบต้องแก้ค่าต่อไปนี้ (ไฟล์ .env หรือ env ของ Cloud Run) แล้วเปิดระบบใหม่" : "The administrator must fix these settings (.env or Cloud Run env vars) and restart"}:</p><ul style="font-size:13px">${cfg.problems.map(p => `<li>${p}</li>`).join("")}</ul>`);
+      return new Promise(() => {});
+    }
     if (!cfg.auth) { profile = { id: "local", full_name: "local", role: "admin", approved: true, local: true }; return { sb: null, profile }; }
     sb = window.supabase.createClient(cfg.supabase_url, cfg.supabase_anon_key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-    let recovering = false;
-    sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") recovering = true; });
+    let recovering = false, helloSent = false;
+    sb.auth.onAuthStateChange((ev, ses) => {
+      if (ev === "PASSWORD_RECOVERY") recovering = true;
+      // another account signed in (e.g. in another tab): reload so no screen keeps the previous user's rights
+      if (profile && !profile.local && ((ev === "SIGNED_OUT") || (ev === "SIGNED_IN" && ses && ses.user.id !== profile.id))) location.reload();
+    });
     for (;;) {
       let { data: { session } } = await sb.auth.getSession();
       if (recovering) { await newPassword(); recovering = false; }
       if (!session) session = await loginForm();
       try { profile = await loadProfile(session.user.id); }
       catch (e) { if (!navigator.onLine) { close(); return { sb, profile: { id: session.user.id, full_name: "", role: "officer", approved: true } }; } await signOut(); continue; }
+      if (!profile.approved && !helloSent) {        // new account: auto-approve (if enabled) and e-mail the admins
+        helloSent = true;
+        try { const r = await fetch("/api/signup-hello", { method: "POST", headers: { Authorization: "Bearer " + session.access_token } });
+          if (r.ok && (await r.json()).approved) profile = await loadProfile(session.user.id); } catch (e) {}
+      }
       if (!profile.approved) { await block(t("pendT"), t("pendD")); continue; }
       if (opts.roles && !opts.roles.includes(profile.role)) {
         const r = await block(t("roleT"), t("roleD"), `<a class="alt" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="/field">${t("toField")}</a>`);

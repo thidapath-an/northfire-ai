@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -156,14 +157,25 @@ def load_session(job_dir: Path, tag: str) -> dict | None:
     return json.loads(p.read_text()) if p.exists() else None
 
 
-def save_label(job_dir: Path, tag: str, interpreter: str, pid: int, label: str) -> dict:
+_LOCK = threading.Lock()
+
+
+def save_label(job_dir: Path, tag: str, uid: str, name: str, pid: int, label: str) -> dict:
+    """Labels are kept per account (uid), so two logged-in interpreters never overwrite each other."""
+    with _LOCK:      # two interpreters saving at the same moment must not lose each other's label
+        return _save_label(job_dir, tag, uid, name, pid, label)
+
+
+def _save_label(job_dir: Path, tag: str, uid: str, name: str, pid: int, label: str) -> dict:
     sess = load_session(job_dir, tag)
     if sess is None:
         raise FileNotFoundError("no session")
-    sess["labels"].setdefault(interpreter, {})[str(pid)] = {"label": label,
-                                                            "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if pid not in {p["pid"] for p in sess["points"]}:
+        raise ValueError("unknown point")
+    sess.setdefault("names", {})[uid] = name
+    sess["labels"].setdefault(uid, {})[str(pid)] = {"label": label, "t": time.strftime("%Y-%m-%d %H:%M:%S")}
     _sess_path(job_dir, tag).write_text(json.dumps(sess, ensure_ascii=False))
-    return {"done": len(sess["labels"][interpreter]), "total": len(sess["points"])}
+    return {"done": len(sess["labels"][uid]), "total": len(sess["points"])}
 
 
 def public_points(sess: dict) -> list[dict]:
@@ -171,32 +183,75 @@ def public_points(sess: dict) -> list[dict]:
     return [{"pid": p["pid"], "lon": p["lon"], "lat": p["lat"]} for p in sess["points"]]
 
 
+def progress(sess: dict, uid: str) -> list[dict]:
+    """Who has labelled how much: counts only, never other people's answers (keeps it blind)."""
+    n = len(sess["points"])
+    return [{"name": sess.get("names", {}).get(k, k), "done": len(v), "total": n, "me": k == uid}
+            for k, v in sess["labels"].items()]
+
+
+def view_for(sess: dict, uid: str) -> dict:
+    """What one interpreter may see: the points and their own labels only."""
+    return {"points": public_points(sess), "labels": sess["labels"].get(uid, {}), "strata": sess["strata"],
+            "progress": progress(sess, uid), "created": sess.get("created")}
+
+
+def finished(sess: dict, uid: str) -> bool:
+    return len(sess["labels"].get(uid, {})) >= len(sess["points"])
+
+
 def session_results(job_dir: Path, tag: str) -> dict:
+    """Per-interpreter accuracy, agreement between every pair, and a consensus reference
+    (majority of usable labels; ties and all-unsure points are left out) used for the final estimate."""
     sess = load_session(job_dir, tag)
     if not sess:
         return {}
+    names = sess.get("names", {})
     pts = {p["pid"]: p for p in sess["points"]}
     out, rows = {"interpreters": {}}, []
     for who, labs in sess["labels"].items():
+        nm = names.get(who, who)
         r, m = [], []
         for pid, v in labs.items():
             code = LABELS.get(v["label"], -1)
             pt = pts[int(pid)]
-            rows.append({"interpreter": who, "pid": int(pid), "lon": pt["lon"], "lat": pt["lat"],
-                         "label": v["label"], "map_burned": pt["map"], "map_severity": pt["sev"],
-                         "time": v["t"]})
+            rows.append({"interpreter": nm, "pid": int(pid), "lon": pt["lon"], "lat": pt["lat"],
+                         "label": v["label"], "map_burned": pt["map"], "map_severity": pt["sev"], "time": v["t"]})
             if code >= 0:
                 r.append(code)
                 m.append(pt["map"])
-        out["interpreters"][who] = {"labelled": len(labs), "usable": len(r),
-                                    "simple": simple_accuracy(r, m),
-                                    "olofsson": olofsson(r, m, sess["strata"], sess["strata"]["px_ha"]) if r else {}}
-    names = list(sess["labels"])
-    if len(names) >= 2:
-        a, b = sess["labels"][names[0]], sess["labels"][names[1]]
-        common = [k for k in a if k in b and LABELS[a[k]["label"]] >= 0 and LABELS[b[k]["label"]] >= 0]
-        out["agreement"] = {"pair": names[:2], **cohen_kappa([LABELS[a[k]["label"]] for k in common],
-                                                             [LABELS[b[k]["label"]] for k in common])}
+        out["interpreters"][nm] = {"labelled": len(labs), "usable": len(r), "simple": simple_accuracy(r, m),
+                                   "olofsson": olofsson(r, m, sess["strata"], sess["strata"]["px_ha"]) if r else {}}
+    ids = list(sess["labels"])
+    pairs = []
+    for i in range(len(ids)):
+        for j in range(i + 1, len(ids)):
+            a, b = sess["labels"][ids[i]], sess["labels"][ids[j]]
+            common = [k for k in a if k in b and LABELS[a[k]["label"]] >= 0 and LABELS[b[k]["label"]] >= 0]
+            k = cohen_kappa([LABELS[a[c]["label"]] for c in common], [LABELS[b[c]["label"]] for c in common])
+            if k:
+                pairs.append({"pair": [names.get(ids[i], ids[i]), names.get(ids[j], ids[j])], **k})
+    out["pairs"] = pairs
+    if pairs:
+        out["agreement"] = pairs[0]
+    if len(ids) >= 2:
+        r, m, dis = [], [], []
+        for pid, pt in pts.items():
+            votes = [LABELS[sess["labels"][u][str(pid)]["label"]] for u in ids if str(pid) in sess["labels"][u]]
+            votes = [v for v in votes if v >= 0]
+            if not votes:
+                continue
+            b1 = sum(votes)
+            if b1 * 2 == len(votes):
+                dis.append(pid)
+                continue
+            if 0 < b1 < len(votes):
+                dis.append(pid)
+            r.append(int(b1 * 2 > len(votes)))
+            m.append(pt["map"])
+        out["consensus"] = {"n_interpreters": len(ids), "n_used": len(r), "n_disagree": len(dis),
+                            "simple": simple_accuracy(r, m),
+                            "olofsson": olofsson(r, m, sess["strata"], sess["strata"]["px_ha"]) if r else {}}
     if rows:
         pd.DataFrame(rows).to_csv(job_dir / f"interpretation_{tag}.csv", index=False)
     out["total_points"] = len(sess["points"])

@@ -15,6 +15,9 @@ import ee
 import numpy as np
 import pandas as pd
 
+import admin as AD
+import config as C
+import supa
 import gee_engine as G
 import hotspots as H
 import store
@@ -70,6 +73,45 @@ def get_job(job_id: str):
     return None
 
 
+_INDEX: dict = {}
+
+
+def summary_of(job) -> dict:
+    p = job.params
+    return {"id": job.id, "created": p.get("created") or job.result.get("created", ""),
+            "owner_name": p.get("owner_name") or "", "provinces": p.get("provinces", []),
+            "years": [p.get("year_from"), p.get("year_to")], "mode": p.get("mode"),
+            "periods": sorted({f"{a['year']}_{a['period']}" for a in job.result.get("area", [])})}
+
+
+def write_summary(job):
+    d = job.dir
+    sm = summary_of(job)
+    (d / "summary.json").write_text(json.dumps(sm, ensure_ascii=False))
+    if C.ENABLED:
+        supa.storage_put(store.BUCKET, f"_index/{job.id}.json", json.dumps(sm, ensure_ascii=False).encode(),
+                         "application/json")
+    _INDEX[job.id] = sm
+
+
+def list_jobs() -> list[dict]:
+    if C.ENABLED:
+        try:
+            for n in supa.storage_list(store.BUCKET, "_index/"):
+                jid = n[:-5]
+                if n.endswith(".json") and jid not in _INDEX:
+                    _INDEX[jid] = json.loads(supa.storage_get(store.BUCKET, f"_index/{n}"))
+        except Exception:  # noqa: BLE001
+            pass
+    for f in JOBS_DIR.glob("*/summary.json"):
+        if f.parent.name not in _INDEX:
+            try:
+                _INDEX[f.parent.name] = json.loads(f.read_text())
+            except Exception:  # noqa: BLE001
+                pass
+    return sorted(_INDEX.values(), key=lambda x: x.get("created", ""), reverse=True)[:100]
+
+
 def periods_for(year: int, mode: str, p: dict) -> list[dict]:
     """Date windows. Season = whole dry season; monthly = Feb/Mar/Apr as in the IJG study."""
     y = year
@@ -103,6 +145,38 @@ def run(job: Job, firms_files: list[bytes]):
         job.say(f"Boundaries: {G.boundary_label()}")
         job.result["province_area_ha"] = {f["properties"]["province"]: f["properties"]["area_ha"]
                                           for f in prov_gj["features"]}
+
+        # ---- district / sub-district boundaries (for finer summaries)
+        units = {}
+        levels = p.get("admin_levels", ["district", "subdistrict"])
+        if "district" in levels or "subdistrict" in levels:
+            job.stage = "admin"
+            dist, lab = G.admin_units("district", aoi)
+            if dist:
+                dist = AD.attach_parent(dist, prov_gj, ["province"])
+                for f in dist["features"]:
+                    f["properties"]["district"] = f["properties"].pop("name")
+                units["district"] = (dist, ["province", "district"], lab)
+                job.say(f"Districts: {len(dist['features'])} ({lab})")
+            else:
+                job.say("District boundaries not available")
+            if "subdistrict" in levels and dist:
+                sub, lab2 = G.admin_units("subdistrict", aoi)
+                if sub:
+                    sub = AD.attach_parent(sub, dist, ["province", "district"])
+                    for f in sub["features"]:
+                        f["properties"]["subdistrict"] = f["properties"].pop("name")
+                    units["subdistrict"] = (sub, ["province", "district", "subdistrict"], lab2)
+                    job.say(f"Sub-districts: {len(sub['features'])} ({lab2})")
+                else:
+                    job.say("Sub-district boundaries not available in the boundary sources")
+            if "district" not in levels:
+                units.pop("district", None)
+        for lvl, (gj, _, lab) in units.items():
+            (job.dir / f"{lvl}s.geojson").write_text(json.dumps(gj))
+        job.result["admin_levels"] = {lvl: {"file": f"{lvl}s.geojson", "source": lab, "n": len(gj["features"])}
+                                      for lvl, (gj, _, lab) in units.items()}
+        unit_rows = {lvl: [] for lvl in units}
 
         job.stage = "hotspots"
         hs = None
@@ -236,6 +310,9 @@ def run(job: Job, firms_files: list[bytes]):
             cls_tif = job.dir / f"severity_class_{tag}_{p['stats_scale']}m.tif"
             prog = lambda f, b=base, s=span: setattr(job, "progress", b + s * (0.4 + 0.2 * f))
             G.download_geotiff(cls_img, aoi, p["stats_scale"], cls_tif, 255, "uint8", prog)
+            for lvl, (gj, keys, _) in units.items():
+                for r in AD.area_by_units(cls_tif, gj, keys, G.CLASS_NAMES):
+                    unit_rows[lvl].append({"year": y, "period": per["id"], **r})
             for r in H.area_from_raster(cls_tif, prov_gj, G.CLASS_NAMES):
                 area_rows.append({"year": y, "period": per["id"], "sensor": sensor,
                                   "th_auto": th_auto, **r})
@@ -263,6 +340,9 @@ def run(job: Job, firms_files: list[bytes]):
         job.stage = "package"
         if area_rows:
             pd.DataFrame(area_rows).to_csv(job.dir / "burn_area_by_province_ha.csv", index=False)
+        for lvl, rows in unit_rows.items():
+            if rows:
+                pd.DataFrame(rows).to_csv(job.dir / f"burn_area_by_{lvl}_ha.csv", index=False)
         if metrics:
             flat = []
             for m in metrics:
@@ -284,15 +364,21 @@ def run(job: Job, firms_files: list[bytes]):
                         "with no VNP14A1 fire within 2 km; FIREMON classes; auto threshold = argmax Kappa "
                         "on calibration split (50% of samples), reported on the other 50%; "
                         "burnable mask ESA WorldCover v200"),
-             "boundary_source": G.boundary_label()},
+             "boundary_source": G.boundary_label(),
+             "admin_sources": {lvl: lab for lvl, (_, _, lab) in units.items()}},
             ensure_ascii=False, indent=2))
         job.result.update({"layers": layers, "area": area_rows, "metrics": metrics,
+                           "area_units": unit_rows,
                            "hotspots": (H.monthly_counts(hs).to_dict("records") if hs is not None else [])})
         _zip(job)
         job.result["files"] = sorted(f.name for f in job.dir.iterdir() if f.is_file())
         (job.dir / "result.json").write_text(json.dumps(job.result, ensure_ascii=False, default=str))
         job.say("Saving results to cloud storage")
         store.push_dir(job.id, job.dir)
+        try:
+            write_summary(job)
+        except Exception as e:  # noqa: BLE001
+            job.say(f"Job index not saved: {e}")
         job.progress, job.status, job.stage = 1.0, "done", "done"
         job.say("Done")
     except Exception as e:  # noqa: BLE001
@@ -319,6 +405,7 @@ def _zip(job: Job):
 
 
 def submit(params: dict, firms_files: list[bytes]) -> Job:
+    params = {**params, "created": time.strftime("%Y-%m-%d %H:%M")}
     job = Job(id=uuid.uuid4().hex, params=params)
     JOBS[job.id] = job
     threading.Thread(target=run, args=(job, firms_files), daemon=True).start()

@@ -78,6 +78,31 @@ def _resolve_boundaries():
     raise RuntimeError("No boundary source contains all 9 provinces")
 
 
+ADMIN_SOURCES = {
+    # level: [(asset, filter field, filter value, name field, label), ...] first one that works is used
+    "district": [("WM/geoLab/geoBoundaries/600/ADM2", "shapeGroup", "THA", "shapeName", "geoBoundaries v6 ADM2"),
+                 ("FAO/GAUL/2015/level2", "ADM0_NAME", "Thailand", "ADM2_NAME", "FAO GAUL 2015 level 2")],
+    "subdistrict": [("WM/geoLab/geoBoundaries/600/ADM3", "shapeGroup", "THA", "shapeName", "geoBoundaries v6 ADM3")],
+}
+
+
+def admin_units(level: str, aoi) -> tuple:
+    """District or sub-district polygons touching the AOI as GeoJSON (name, area_ha), plus source label.
+    Returns (None, None) when no source is available."""
+    for asset, ff, fv, nf, label in ADMIN_SOURCES[level]:
+        try:
+            fc = (ee.FeatureCollection(asset).filter(ee.Filter.eq(ff, fv)).filterBounds(aoi)
+                  .map(lambda f, nf=nf: ee.Feature(f.geometry().simplify(30),
+                                                   {"name": f.get(nf),
+                                                    "area_ha": f.geometry().area(10).divide(1e4)})))
+            gj = fc.getInfo()
+            if gj.get("features"):
+                return gj, label
+        except Exception:  # noqa: BLE001
+            continue
+    return None, None
+
+
 def boundary_label() -> str:
     return _resolve_boundaries()["label"]
 

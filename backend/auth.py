@@ -12,6 +12,21 @@ import supa
 _CACHE: dict = {}          # token -> (expiry, user)
 
 
+def token_profile(authorization: str) -> dict:
+    """Profile of a signed-in caller, approved or not."""
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(401, "sign in required")
+    r = requests.get(f"{C.SUPABASE_URL}/auth/v1/user", timeout=10,
+                     headers={"apikey": C.SUPABASE_ANON_KEY, "Authorization": f"Bearer {token}"})
+    if r.status_code != 200:
+        raise HTTPException(401, "session expired, please sign in again")
+    rows = supa.select("profiles", {"id": f"eq.{r.json()['id']}", "select": "*"})
+    if not rows:
+        raise HTTPException(404, "profile not found")
+    return rows[0]
+
+
 def current_user(authorization: str = Header(default="")) -> dict:
     if not C.ENABLED:      # local development without Supabase: single local user
         return {"id": "local", "email": "local", "full_name": "local", "role": "admin", "approved": True}

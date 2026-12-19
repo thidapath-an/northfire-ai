@@ -5,7 +5,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Header, Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -19,6 +19,8 @@ import store
 import verify as V
 
 app = FastAPI(title="NorthFire-AI API")
+for _p in C.problems():
+    print("⚠️  CONFIG:", _p)
 STATIC = Path(__file__).parent / "static"
 
 
@@ -44,6 +46,7 @@ class Params(BaseModel):
     stats_scale: int = Field(60, ge=20, le=500)
     download_raster: bool = False
     raster_scale: int = Field(100, ge=20, le=1000)
+    admin_levels: list[str] = ["district", "subdistrict"]
 
     @field_validator("provinces")
     @classmethod
@@ -74,7 +77,7 @@ def meta():
 def client_config():
     """Public settings for the browser (the anon key is designed to be public; RLS protects data)."""
     return {"supabase_url": C.SUPABASE_URL, "supabase_anon_key": C.SUPABASE_ANON_KEY,
-            "auth": C.ENABLED}
+            "auth": C.ENABLED, "google": C.AUTH_GOOGLE, "problems": C.problems()}
 
 
 @app.get("/api/me")
@@ -93,6 +96,22 @@ async def create_job(params: str = Form(...), firms: list[UploadFile] = File(def
     files = [await f.read() for f in firms if f.filename]
     job = P.submit({**prm.model_dump(), "owner": user["id"], "owner_name": user.get("full_name")}, files)
     return {"job_id": job.id}
+
+
+@app.post("/api/signup-hello")
+def signup_hello(authorization: str = Header(default="")):
+    """Sign-in screen calls this for an unapproved account: auto-approve (if enabled) and e-mail the admins."""
+    if not C.ENABLED:
+        return {"approved": True}
+    import notify
+    p = notify.on_signup(A.token_profile(authorization))
+    return {"approved": p["approved"], "role": p["role"]}
+
+
+@app.get("/api/jobs")
+def job_list(user: dict = Depends(A.researcher)):
+    """Finished analyses, newest first, so a second interpreter can open the same job."""
+    return P.list_jobs()
 
 
 @app.get("/api/jobs/{job_id}")
@@ -156,13 +175,14 @@ def field_template():
 
 @app.post("/api/jobs/{job_id}/interp")
 def interp_create(job_id: str, tag: str, n_per: int = 50, user: dict = Depends(A.researcher)):
+    """Creates the sample once per period; later calls (second interpreter) get the same points."""
     job = _job_or_404(job_id)
     try:
         sess = V.create_session(job.dir, tag, max(10, min(n_per, 500)))
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
     store.push(job.id, job.dir / f"interpretation_{tag}.json")
-    return {"points": V.public_points(sess), "labels": sess["labels"], "strata": sess["strata"]}
+    return V.view_for(sess, user["id"])
 
 
 @app.get("/api/jobs/{job_id}/interp")
@@ -170,13 +190,12 @@ def interp_get(job_id: str, tag: str, user: dict = Depends(A.researcher)):
     job = _job_or_404(job_id)
     sess = V.load_session(job.dir, tag)
     if not sess:
-        return {"points": [], "labels": {}}
-    return {"points": V.public_points(sess), "labels": sess["labels"], "strata": sess["strata"]}
+        return {"points": [], "labels": {}, "progress": []}
+    return V.view_for(sess, user["id"])
 
 
 class LabelIn(BaseModel):
     tag: str
-    interpreter: str = Field(min_length=1, max_length=60)
     pid: int
     label: str = Field(pattern="^(burned|unburned|unsure)$")
 
@@ -184,14 +203,24 @@ class LabelIn(BaseModel):
 @app.post("/api/jobs/{job_id}/interp/label")
 def interp_label(job_id: str, body: LabelIn, user: dict = Depends(A.researcher)):
     job = _job_or_404(job_id)
-    r = V.save_label(job.dir, body.tag, body.interpreter.strip(), body.pid, body.label)
+    name = (user.get("full_name") or user.get("email") or user["id"]).strip()[:60]
+    try:
+        r = V.save_label(job.dir, body.tag, user["id"], name, body.pid, body.label)
+    except (FileNotFoundError, ValueError) as e:
+        raise HTTPException(404, str(e))
     store.push(job.id, job.dir / f"interpretation_{body.tag}.json")
     return r
 
 
 @app.get("/api/jobs/{job_id}/interp/results")
 def interp_results(job_id: str, tag: str, user: dict = Depends(A.researcher)):
+    """Blind rule: an interpreter sees accuracy only after finishing all their points (admins always)."""
     job = _job_or_404(job_id)
+    sess = V.load_session(job.dir, tag)
+    if not sess:
+        raise HTTPException(404, "no session")
+    if user["role"] != "admin" and not V.finished(sess, user["id"]):
+        raise HTTPException(403, "finish all your points first")
     r = V.session_results(job.dir, tag)
     _refresh_files(job, [f"interpretation_{tag}.csv"])
     return r

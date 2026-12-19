@@ -1,5 +1,5 @@
 // NorthFire Field: lets the survey form open without signal. API calls always go to the network.
-const C = "nf-field-v2";
+const C = "nf-field-v3";
 const SHELL = ["/field", "/auth.js", "/manifest.json", "/icon-192.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",

@@ -68,9 +68,11 @@ git --version && gh --version && gcloud --version
 3. รอ 1–2 นาทีจนโปรเจกต์พร้อม
 
 ### C2 · สร้างตารางและกฎสิทธิ์
-1. เมนูซ้าย **SQL Editor** → **New query**
-2. เปิดไฟล์ `supabase/schema.sql` ด้วยโปรแกรมแก้ข้อความ แล้วคัดลอก**ทั้งไฟล์**ไปวาง
+1. เปิดหน้าเขียน SQL: เมนูซ้าย **SQL Editor** (บางรุ่นของ Supabase ใช้ชื่อ **Explorer** ไอคอน `>_`) → **New query**
+   หรือเปิดลิงก์ตรง `https://supabase.com/dashboard/project/<project-ref>/sql/new` (`<project-ref>` คือรหัสในลิงก์ Dashboard เช่น `dotjulvgzdqkmqokgnrp`)
+2. คัดลอก `supabase/schema.sql` **ทั้งไฟล์** แนะนำให้คัดลอกจาก GitHub (เปิดไฟล์ → ปุ่ม **Copy raw file**) เพราะ TextEdit อาจเปลี่ยน `'` เป็นเครื่องหมายคำพูดโค้งจน SQL ผิด
 3. กด **Run** ต้องขึ้นว่า `Success. No rows returned` ข้อความ NOTICE ที่ขึ้นมาไม่เป็นปัญหา
+4. ตรวจผล: **Table Editor** ต้องมีตาราง `profiles`, `field_plots`, `field_plot_history` (ถ้ายังไม่เห็น กด `Cmd + R`) และ **Storage** ต้องมี bucket `field-photos`, `jobs`
 
 ไฟล์นี้สร้างสิ่งต่อไปนี้ให้
 - **ตาราง `profiles`:** บัญชีผู้ใช้ มี 3 บทบาท คือ เจ้าหน้าที่ / นักวิจัย / ผู้ดูแล และบัญชีใหม่ทุกบัญชีต้องรอผู้ดูแลอนุมัติ
@@ -81,7 +83,11 @@ git --version && gh --version && gcloud --version
 
 ### C3 · ตั้งค่าการเข้าสู่ระบบ
 1. **Authentication → Sign In / Providers → Email**: ตรวจว่าเปิดอยู่ และเปิด *Confirm email* ไว้ ระบบจะส่งอีเมลยืนยันก่อนใช้งาน
-2. (ไม่บังคับ) ถ้าต้องการให้เข้าสู่ระบบด้วย Google ได้ ให้เปิด **Google provider** ตามคำแนะนำในหน้านั้น ต้องสร้าง OAuth Client ใน Google Cloud ก่อน ถ้ายังไม่ตั้ง ปุ่ม "เข้าสู่ระบบด้วย Google" จะใช้ไม่ได้ ส่วนการเข้าด้วยอีเมลใช้ได้ปกติ
+2. (ไม่บังคับ) **เข้าสู่ระบบด้วย Google:** ปุ่มนี้ถูกซ่อนไว้เป็นค่าเริ่มต้น ถ้าต้องการใช้:
+   1. สร้าง OAuth Client (Web application) ที่ Google Cloud → APIs & Services → Credentials และใส่ Authorized redirect URI เป็น `https://<project-ref>.supabase.co/auth/v1/callback`
+   2. นำ Client ID และ Client secret ไปใส่ที่ Supabase → Authentication → Sign In / Providers → **Google** แล้วเปิดใช้งาน
+   3. เพิ่ม `AUTH_GOOGLE=1` ใน `.env` (และใน `--set-env-vars` / `--update-env-vars` ของ Cloud Run) ปุ่มจึงจะปรากฏ
+   ถ้าเปิดปุ่มโดยไม่ได้ทำข้อ 1–2 จะขึ้น error `Unsupported provider: provider is not enabled`
 3. อีเมลยืนยันของแพ็กเกจฟรีส่งได้จำนวนจำกัดต่อชั่วโมง ถ้าจะใช้งานจริงกับผู้ใช้จำนวนมาก ควรตั้ง SMTP ของมหาวิทยาลัยที่ **Authentication → Emails → SMTP Settings**
 
 ### C4 · คัดลอกค่าที่ต้องใช้
@@ -94,6 +100,14 @@ git --version && gh --version && gcloud --version
 | Secret key | `sb_secret_…` | **ลับมาก ห้ามใส่ในโค้ดหรือ GitHub** |
 
 ถ้าโปรเจกต์ยังใช้คีย์รุ่นเก่า (`anon` / `service_role`) ก็ใช้แทนกันได้ ระบบรองรับทั้งสองแบบ
+
+> ⚠️ **ระวังสับสน 2 URL**
+> | ค่า | หน้าตา | ใช้ที่ |
+> |---|---|---|
+> | `SUPABASE_URL` | `https://<project-ref>.supabase.co` | `.env` และ env ของ Cloud Run |
+> | URL ของ Cloud Run | `https://northfire-….run.app` | Supabase → Authentication → URL Configuration |
+>
+> ข้อความ `<…>` ในคู่มือนี้เป็นตำแหน่งที่ต้องแทนด้วยค่าจริง **ห้ามคัดลอก `<` `>` หรือ `…` ไปด้วย** ระบบจะตรวจและแจ้งเตือนให้ ถ้าค่ามีข้อความตัวอย่างหรือตัวอักษรภาษาไทยปน
 
 ---
 
@@ -160,13 +174,18 @@ Supabase → **Authentication → URL Configuration**
 
 ## ส่วน E · เปิดใช้งานครั้งแรก
 
-1. เปิด Service URL → แท็บ **สมัครสมาชิก** → กรอกชื่อ อีเมล รหัสผ่าน และติ๊กยินยอม
-2. เปิดอีเมลยืนยันแล้วคลิกลิงก์ จากนั้นหน้าเว็บจะขึ้นว่า "รอผู้ดูแลอนุมัติ"
-3. **ตั้งตัวเองเป็นผู้ดูแล (ครั้งเดียว)** ที่ Supabase → SQL Editor:
+บัญชีผู้ใช้ของ NorthFire-AI **แยกจาก**บัญชีที่ใช้ล็อกอินเข้า Supabase Dashboard
+
+1. **สร้างบัญชีผู้ดูแล:** Supabase → **Authentication → Users → Add user → Create new user** ใส่อีเมลกับรหัสผ่าน แล้วติ๊ก **Auto Confirm User** (หรือจะสมัครในหน้าเว็บที่แท็บ **สมัครสมาชิก** แล้วยืนยันอีเมลก็ได้)
+2. **ตั้งเป็นผู้ดูแล (ครั้งเดียว)** ที่หน้า SQL (ส่วน C2):
    ```sql
-   update public.profiles set role = 'admin', approved = true where email = '<อีเมลของคุณ>';
+   update public.profiles set role = 'admin', approved = true, full_name = 'ชื่อ-นามสกุล'
+   where email = 'อีเมลผู้ดูแล';
+   select email, role, approved from public.profiles;
    ```
-4. กลับไปหน้าเว็บ กด "ตรวจสอบอีกครั้ง" ก็จะเข้าระบบได้ และจะเห็นปุ่ม **👥 ผู้ใช้** สำหรับอนุมัติคนอื่น
+   แถวของคุณต้องขึ้นเป็น `admin` และ `true` ถ้าไม่มีแถว แปลว่ายังไม่ได้ทำข้อ 1
+3. เปิดเว็บ → แท็บ **เข้าสู่ระบบ** → ใช้อีเมลและรหัสผ่านจากข้อ 1 จะเห็นชื่อ บทบาท ปุ่ม **👥 ผู้ใช้** และปุ่ม **ออกจากระบบ** (สีแดง) ที่หัวหน้าเว็บ
+4. ผู้ใช้คนอื่นสมัครเองในหน้าเว็บ แล้วคุณกำหนดบทบาทและติ๊กอนุมัติให้ในเมนู **👥 ผู้ใช้**
 5. **ทดสอบการวิเคราะห์:** พะเยา ปี 2024 แบบรายเดือน ไฟล์ผลลัพธ์จะถูกเก็บใน Supabase Storage → bucket `jobs`
 6. **ทดสอบแอปภาคสนาม:** สแกน QR จากปุ่ม 📱 ด้วยมือถือ (ได้ https อยู่แล้ว ใช้ GPS ได้ทันที) สมัครด้วยอีกอีเมลหนึ่ง แล้วอนุมัติบัญชีนั้นจากเมนู 👥 ผู้ใช้
 
@@ -192,9 +211,26 @@ gcloud run deploy northfire --source . --region asia-southeast3
 **(ทางเลือก) Deploy อัตโนมัติเมื่อ push:** Cloud Run console → service `northfire` → **Set up continuous deployment** → เลือก GitHub repo `northfire-ai` สาขา `main` และ Build type เลือก Dockerfile
 
 ### รันบนเครื่องตัวเอง (ทดสอบก่อน deploy)
+1. Earth Engine บนเครื่อง (ทำครั้งเดียว ถ้าไม่มีไฟล์ `gee-key.json`):
+   ```bash
+   gcloud auth application-default login --scopes=https://www.googleapis.com/auth/earthengine,https://www.googleapis.com/auth/cloud-platform
+   gcloud auth application-default set-quota-project ee-thidapath
+   ```
+2. สร้าง `.env` ใน Terminal (เลี่ยง TextEdit ซึ่งอาจแทรกตัวอักษรพิเศษ):
+   ```bash
+   printf '%s\n' 'GEE_PROJECT=ee-thidapath' \
+     'SUPABASE_URL=https://<project-ref>.supabase.co' \
+     'SUPABASE_PUBLISHABLE_KEY=<คีย์ sb_publishable_ จริง>' \
+     'SUPABASE_SECRET_KEY=<คีย์ sb_secret_ จริง>' > .env
+   ```
+   (แทนข้อความใน `<…>` ทั้งหมด รวมถึงเครื่องหมาย `<` `>`)
+3. `./start.sh` แล้วเปิด http://localhost:8000 ถ้าค่าใน `.env` ผิด สคริปต์และหน้าเข้าสู่ระบบจะแจ้งว่าผิดตรงไหน
+
+### อัปเดตจาก zip ที่ได้รับ (ไม่ทับ .env, .venv, gee-key.json)
 ```bash
-cp .env.example .env      # แล้วแก้ค่าใน .env ให้ถูก
-./start.sh
+cd ~/Downloads && rm -rf nf-new && mkdir nf-new && unzip -q NorthFire-AI.zip -d nf-new
+rsync -av --exclude '.env' --exclude '.venv' --exclude 'gee-key.json' --exclude '.git' nf-new/northfire/ ~/Downloads/northfire/
+cd ~/Downloads/northfire && git status
 ```
 
 ### สำรองข้อมูล
@@ -210,6 +246,11 @@ cp .env.example .env      # แล้วแก้ค่าใน .env ให้�
 |---|---|
 | deploy ขึ้น `PERMISSION_DENIED` ตอน build | ให้สิทธิ์ build: `gcloud projects add-iam-policy-binding ee-thidapath --member serviceAccount:$(gcloud projects describe ee-thidapath --format='value(projectNumber)')-compute@developer.gserviceaccount.com --role roles/run.builder` แล้ว deploy ใหม่ |
 | เว็บขึ้น "sign in required" ทั้งที่ล็อกอินแล้ว | Publishable key หรือ URL ใน `--set-env-vars` ผิด ตรวจแล้ว deploy ใหม่ |
+| หน้าเข้าสู่ระบบขึ้น `Failed to fetch` | `SUPABASE_URL` ผิด (มักใส่ URL ของ Cloud Run) ตรวจที่ `/api/config` |
+| `String contains non ISO-8859-1 code point` | คีย์ใน `.env` หรือ env ของ Cloud Run ยังเป็นข้อความตัวอย่าง หรือมีภาษาไทยปน |
+| `Unsupported provider: provider is not enabled` | ยังไม่ได้เปิด Google provider ใน Supabase (ดูส่วน C3) |
+| `DefaultCredentialsError` ตอนรันบนเครื่อง | ยังไม่ได้ `gcloud auth application-default login` (ดูส่วน F) |
+| `Billing account ... is not found` | โปรเจกต์ยังไม่ได้ผูก Billing หรือบัญชี Billing ถูกปิด (Closed) ให้ใช้บัญชีที่สถานะ Active (ส่วน D2) |
 | ล็อกอินแล้วขึ้น "รอผู้ดูแลอนุมัติ" ตลอด | ยังไม่ได้อนุมัติ ทำตามส่วน E ข้อ 3 หรือให้ผู้ดูแลอนุมัติ |
 | การวิเคราะห์ error `Earth Engine` / `permission` | Service account ขาด role ในขั้น D4 |
 | ลิงก์ในอีเมลยืนยันพาไป localhost | ยังไม่ได้ตั้ง Site URL ในขั้น D7 |
@@ -220,3 +261,15 @@ cp .env.example .env      # แล้วแก้ค่าใน .env ให้�
 - ห้ามใส่ `sb_secret_…`, `gee-key.json` หรือ `.env` ใน GitHub ถ้าเผลอ push ขึ้นไป ให้**ออกคีย์ใหม่ทันที** (Supabase: API Keys → สร้างคีย์ใหม่แล้วลบคีย์เดิม / Google: ลบ key ของ service account)
 - ลิงก์ดาวน์โหลดไฟล์ผลวิเคราะห์ใช้รหัสงานแบบสุ่มยาว 128 บิต คนที่ได้ลิงก์ไปเปิดได้ จึงไม่ควรแชร์ลิงก์ไฟล์ในที่สาธารณะ
 - ไฟล์ `privacy.html` เป็นเพียงร่าง ต้องให้ DPO หรือฝ่ายกฎหมายของมหาวิทยาลัยตรวจก่อนเปิดให้คนภายนอกใช้งาน
+
+## G. แจ้งเตือนผู้สมัครใหม่ทางอีเมล และการอนุมัติอัตโนมัติ (ไม่บังคับ)
+
+| ตัวแปร | ความหมาย |
+|---|---|
+| `AUTO_APPROVE=officer` | ผู้สมัครใหม่ใช้แอปภาคสนามได้ทันที ส่วนสิทธิ์นักวิจัยยังต้องให้ผู้ดูแลเปิด |
+| `SMTP_HOST=smtp.gmail.com` `SMTP_PORT=465` | เซิร์ฟเวอร์ส่งอีเมล |
+| `SMTP_USER` / `SMTP_PASS` | บัญชี Gmail ที่ใช้ส่ง และ App Password 16 ตัว (ไม่ใช่รหัสผ่าน Gmail) |
+| `ADMIN_EMAILS` | อีเมลผู้รับแจ้งเตือน คั่นด้วยจุลภาค ถ้าเว้นว่างจะส่งถึงผู้ดูแลทุกคนในระบบ |
+| `APP_URL` | URL ของระบบ ใส่ไว้ในอีเมลเป็นลิงก์ |
+
+บน Cloud Run ให้เก็บ `SMTP_PASS` ใน Secret Manager แล้วผูกด้วย `--update-secrets SMTP_PASS=smtp-pass:latest`

@@ -148,7 +148,7 @@ body.embed{padding-bottom:80px}
   <label class="l">Language / ภาษา</label>
   <div class="opts c3" id="langSel"><div class="opt" data-v="th">ไทย</div><div class="opt" data-v="en">English</div></div>
   <button class="big" style="margin-top:14px" id="setSave" data-i="ok"></button>
-  <button class="sec" style="margin-top:8px" id="outBtn" data-i="signOut"></button>
+  <button class="sec" style="margin-top:8px;background:#dc2626;color:#fff;border-color:#dc2626" id="outBtn" data-i="signOut"></button>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -345,6 +345,7 @@ $("#outBtn").onclick=async()=>{ await NFAuth.signOut(); location.reload(); };
   setTimeout(()=>mini.invalidateSize(),300);
   await NFAuth.init({});
   sync(); loadMine();
+  if(Q.get("edit")){ const {data}=await NFAuth.sb.from("field_plots").select("*").eq("id",Q.get("edit")).maybeSingle(); if(data) startEdit(data); }
   if("serviceWorker" in navigator&&!EMBED) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 })();
 </script>

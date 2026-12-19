@@ -21,6 +21,12 @@ def select(table: str, params: dict) -> list[dict]:
     return r.json()
 
 
+def update(table: str, match: dict, values: dict):
+    r = requests.patch(f"{C.SUPABASE_URL}/rest/v1/{table}", params=match, json=values,
+                       headers=_h({"Content-Type": "application/json", "Prefer": "return=minimal"}), timeout=30)
+    r.raise_for_status()
+
+
 def storage_put(bucket: str, path: str, data: bytes, content_type="application/octet-stream"):
     r = requests.post(f"{C.SUPABASE_URL}/storage/v1/object/{bucket}/{path}", data=data,
                       headers=_h({"Content-Type": content_type, "x-upsert": "true"}), timeout=600)

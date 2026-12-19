@@ -25,7 +25,17 @@ body{margin:0;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:v
 button{font:inherit}
 a{color:var(--ember)}
 /* header */
-header{display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--night);color:#fff}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--night);color:#fff;position:sticky;top:0;z-index:1500;flex-wrap:wrap}
+.ttl{flex:1;min-width:0}
+header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hact{flex-wrap:nowrap}
+.hact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.who{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;margin-right:4px;max-width:220px}
+.who b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.who small{font-size:11px;color:#fbbf24;font-weight:600}
+.hbtn.out{background:#dc2626;margin-right:0}.hbtn.out:hover{background:#b91c1c}
+.hbtn:hover{background:#ffffff33}
+.hbtn .ic{margin-right:6px}
 .logo{width:36px;height:36px;border-radius:10px;background:radial-gradient(circle at 30% 30%,#fbbf24,#ea580c 55%,#9a3412);display:grid;place-items:center;font-weight:700;letter-spacing:.5px}
 header h1{font-size:18px;margin:0;font-weight:700}
 header .sub{color:#cfc5bb;font-size:12.5px}
@@ -34,8 +44,8 @@ header .sp{flex:1}
 .lang button{border:0;background:none;color:#e8dfd6;padding:5px 12px;border-radius:999px;cursor:pointer;font-weight:600;font-size:12.5px}
 .lang button.on{background:#fff;color:var(--night)}
 /* layout */
-.wrap{display:grid;grid-template-columns:400px 1fr;gap:16px;padding:16px;align-items:start}
-aside{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);min-height:0;position:sticky;top:16px;height:calc(100vh - 32px)}
+.wrap{display:grid;grid-template-columns:minmax(330px,400px) 1fr;gap:16px;padding:14px;align-items:start}
+aside{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);min-height:0;position:sticky;top:calc(var(--hdr,60px) + 14px);height:calc(100dvh - var(--hdr,60px) - 28px)}
 /* stepper */
 .stepper{display:flex;padding:14px 16px 10px;gap:4px;border-bottom:1px solid var(--line)}
 .stp{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;position:relative;font-size:11.5px;color:var(--muted);text-align:center}
@@ -58,8 +68,11 @@ input:focus,select:focus{outline:2px solid #fdba74;border-color:#fdba74}
 .chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;user-select:none;background:#fff;font-size:13px;transition:.15s}
 .chip:hover{border-color:#fdba74}
 .chip.on{background:var(--ember);border-color:var(--ember);color:#fff}
-.links{font-size:12.5px;margin-top:8px;display:flex;gap:12px}
-.links a{cursor:pointer;text-decoration:none;font-weight:500}
+.links{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.links a{cursor:pointer;text-decoration:none;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink,#2b211b);user-select:none;transition:.15s}
+.links a:hover{border-color:#c2410c;background:#fff7ed;color:#c2410c}
+.links a:active{transform:translateY(1px)}
+.links a#allProv:before{content:"☑"}.links a#noProv:before{content:"✕"}
 .opt{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;background:#fff;margin-bottom:8px;transition:.15s;display:flex;gap:12px}
 .opt:hover{border-color:#fdba74}
 .opt.on{border-color:var(--ember);background:#fff8f2}
@@ -101,7 +114,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 .review div:last-child{border-bottom:0}
 .review span:first-child{color:var(--muted)}
 .review span:last-child{font-weight:600;text-align:right}
-.foot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.foot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);border-radius:0 0 var(--r) var(--r)}
 .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 16px;cursor:pointer;font-weight:600}
 .btn.pri{flex:1;border:0;background:linear-gradient(120deg,var(--ember2),var(--ember));color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -117,8 +130,21 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 pre.log{background:#1d1815;color:#f1e6da;border-radius:10px;padding:10px 12px;font:12px/1.55 "IBM Plex Mono",monospace;max-height:220px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
 /* main */
 main{display:flex;flex-direction:column;min-width:0}
-.mapbox{height:var(--mapH,72vh);min-height:380px}
-.mapbox.full{position:fixed;inset:0;z-index:3000;height:auto;border-radius:0}
+.mapbox{height:var(--mapH,calc(100dvh - var(--hdr,60px) - 300px));min-height:360px}
+.mapbox.full{position:fixed;inset:0;z-index:3000;height:auto!important;border-radius:0;border:0}
+.mapbtn.wide{width:auto!important;padding:0 12px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.mapbox.full #fullBtn{background:#1f1a17;color:#fff}
+.mapbox.full #labbar{bottom:22px}
+body.labeling .mapbox #hint,body.labeling #mapEmpty{display:none}
+.jobs-list{display:flex;flex-direction:column;gap:8px}
+.jobs-list button{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit}
+.jobs-list button:hover{border-color:var(--accent,#c2410c);background:#fff7ed}
+.jobs-list small{color:var(--muted)}
+.who-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.who-list div{display:flex;align-items:center;gap:8px;font-size:13px}.who-list .lbar{flex:1;margin:0}
+.idbox{display:flex;align-items:center;gap:8px;background:#f6f1ea;border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
+.steps3{counter-reset:s;margin:8px 0 4px;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}
+.steps3 li{margin:4px 0;padding-left:22px;position:relative}.steps3 li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:1px;width:16px;height:16px;border-radius:50%;background:#efe6da;color:#7c4a2d;font-size:10.5px;text-align:center;line-height:16px;font-weight:700}
 .mapbtn.pin{top:126px}.mapbtn.on{background:var(--ember);color:#fff;border-color:var(--ember)}
 .leaflet-container.pinning{cursor:crosshair!important}
 .modal{position:fixed;inset:0;background:#0008;z-index:4000;display:none;align-items:center;justify-content:center}
@@ -126,9 +152,11 @@ main{display:flex;flex-direction:column;min-width:0}
 .modal>div{background:var(--panel);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px #0006;display:flex;flex-direction:column}
 .modal .mh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700}
 .modal .mh button{border:0;background:none;font-size:20px;cursor:pointer}
+.fpop .pact{display:flex;gap:6px;margin-top:8px}.fpop .pact button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px;cursor:pointer;font:600 12.5px inherit}
+.fpop .pact button:hover{background:#fff7ed;border-color:#c2410c}.fpop .pact .del{color:#b91c1c}.fpop .pact .del:hover{background:#fee2e2;border-color:#dc2626}
 .fpop img{width:72px;height:72px;object-fit:cover;border-radius:8px;margin:4px 4px 0 0;cursor:zoom-in}
 .fpop .st{display:inline-block;padding:1px 8px;border-radius:99px;font-weight:700;font-size:11.5px}
-.hbtn{border:0;background:#ffffff1f;color:#fff;border-radius:10px;padding:7px 12px;font-weight:600;cursor:pointer;margin-right:10px}
+.hbtn{border:0;background:#ffffff1f;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center}
 .split{height:16px;cursor:row-resize;display:grid;place-items:center;user-select:none}
 .split::before{content:"";width:56px;height:5px;border-radius:9px;background:#d9cbbb}
 .split:hover::before{background:var(--ember2)}
@@ -137,6 +165,8 @@ main{display:flex;flex-direction:column;min-width:0}
 #map{position:absolute;inset:0}
 .mp{position:absolute;z-index:500;background:#fffdfae8;backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);font-size:12.5px}
 #layers{top:12px;right:12px;width:270px;max-height:calc(100% - 24px);overflow:auto;padding:10px 12px}
+#lyrToggle{display:none;width:100%;border:0;background:none;font:inherit;font-weight:700;text-align:left;padding:2px 0 6px;cursor:pointer}
+#layers.collapsed #lyrBody,#layers.collapsed .basem{display:none}
 #layers h4{margin:0 0 6px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center}
 #layers .basem{display:flex;gap:4px;margin-bottom:8px}
 #layers .basem button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px;cursor:pointer;font-size:12px}
@@ -160,10 +190,17 @@ main{display:flex;flex-direction:column;min-width:0}
 .legend{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;line-height:1.75}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid #0002}
 #hint{left:12px;bottom:12px;padding:7px 11px;color:var(--muted)}
+#mapEmpty{left:50%;bottom:54px;transform:translateX(-50%);padding:12px 18px;text-align:center;pointer-events:none;max-width:min(420px,80%)}
+#mapEmpty .big{font-size:26px;line-height:1}#mapEmpty b{display:block;margin:4px 0 2px}
+.lvl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lvl input[type=search]{width:220px;padding:7px 10px}
+.chk{display:flex;gap:16px;margin-top:8px;font-size:13px}.chk label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.cleg{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--muted);margin:4px 0 0 22px}.cleg i{width:18px;height:8px;display:inline-block}
 .leaflet-popup-content{font-family:"IBM Plex Sans Thai";font-size:12.5px;margin:10px 12px}
 .pop table td{padding:1px 6px 1px 0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:480px;box-shadow:var(--sh)}
-.tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line);align-items:center}
+.tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line);align-items:center;overflow-x:auto;scrollbar-width:thin}
+.tabs button{white-space:nowrap;flex:none}
 .tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--muted);border-bottom:2.5px solid transparent;font-weight:500}
 .tabs button.on{color:var(--ember);border-color:var(--ember);font-weight:700}
 .tabs .sp{flex:1}
@@ -173,6 +210,18 @@ main{display:flex;flex-direction:column;min-width:0}
 .tab{display:none;padding:16px 18px;overflow:auto;flex:1}.tab.on{display:block}
 .empty{color:var(--muted);text-align:center;padding:36px 10px}
 .empty .big{font-size:34px;margin-bottom:6px}
+.loading{max-width:560px;margin:28px auto;text-align:center}
+.loading .flame{font-size:40px;display:inline-block;animation:flick 1.2s ease-in-out infinite}
+@keyframes flick{0%,100%{transform:scale(1) rotate(-3deg);opacity:.85}50%{transform:scale(1.12) rotate(3deg);opacity:1}}
+.loading h3{margin:8px 0 2px;font-size:17px}
+.loading .stage{color:var(--ember);font-weight:600;margin:6px 0 12px}
+.loading .bar{height:12px}
+.loading .meta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:6px}
+.skel{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}
+.skel div{height:62px;border-radius:12px;background:linear-gradient(90deg,#efe8de 25%,#f8f3ec 50%,#efe8de 75%);background-size:200% 100%;animation:shim 1.4s infinite}
+@keyframes shim{to{background-position:-200% 0}}
+.loading .tip{margin-top:16px;font-size:12.8px;color:var(--muted)}
+.errbox{max-width:620px;margin:28px auto;text-align:center}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
 .kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
 .kpi small{color:var(--muted);font-size:12px}.kpi div{font-size:22px;font-weight:700;margin-top:2px;line-height:1.2}
@@ -227,18 +276,44 @@ tr:hover td{background:#fffaf3}
 #labbar .nav{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--muted)}
 #labbar .nav button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}
 .lbar{height:6px;background:#eee5d9;border-radius:9px;overflow:hidden;margin-bottom:8px}.lbar i{display:block;height:100%;background:var(--ember)}
-@media(max-width:1100px){.wrap{grid-template-columns:1fr}aside{position:static;height:auto}.kpis{grid-template-columns:repeat(2,1fr)}.charts,.acc-grid,.files{grid-template-columns:1fr}}
+@media(max-width:1100px){
+  .wrap{grid-template-columns:1fr}
+  aside{position:static;height:auto}
+  .body{overflow:visible}
+  .foot{position:sticky;bottom:0;z-index:900;box-shadow:0 -6px 18px #0000001a}
+  .mapbox{height:var(--mapH,62vh)}
+  .kpis{grid-template-columns:repeat(2,1fr)}.charts,.acc-grid,.files,.vgrid,.wf{grid-template-columns:1fr}
+}
+@media(max-width:900px){ header .sub{display:none} }
+@media(max-width:720px){
+  header{padding:8px 12px;gap:8px}
+  .hact{flex-wrap:wrap;width:100%}
+  .hbtn .tx{display:none}.hbtn .ic{margin-right:0}.hbtn{padding:8px 10px}
+  .who{max-width:120px}.who b{max-width:120px}
+  .wrap{padding:8px;gap:10px}
+  .stp{font-size:10.5px}
+  #hint{display:none}
+  #layers{width:min(250px,calc(100% - 24px))}
+  #lyrToggle{display:block}
+  .charts>div{height:240px}
+  #labbar{min-width:0;width:calc(100% - 20px)}
+  #labbar .nav span{display:none}
+  .tabs .unit>span{display:none}
+}
+@media(max-width:480px){ .kpis{grid-template-columns:1fr} .row{grid-template-columns:1fr} .lang button{padding:5px 8px} }
 </style>
 </head>
 <body>
-<header>
+<header id="hdr">
   <div class="logo">NF</div>
-  <div><h1>NorthFire-AI</h1><div class="sub" data-i="subtitle"></div></div>
-  <div class="sp"></div>
-  <span id="userChip" style="margin-right:10px"></span>
-  <button class="hbtn" id="usersBtn" data-i="users" hidden></button>
-  <button class="hbtn" id="appBtn" data-i="fieldApp"></button>
-  <div class="lang"><button data-l="th" class="on">ไทย</button><button data-l="en">EN</button></div>
+  <div class="ttl"><h1>NorthFire-AI</h1><div class="sub" data-i="subtitle"></div></div>
+  <div class="hact">
+    <div class="who" id="who" hidden></div>
+    <button class="hbtn" id="usersBtn" hidden><span class="ic">👥</span><span class="tx" data-i="usersT"></span></button>
+    <button class="hbtn" id="appBtn"><span class="ic">📱</span><span class="tx" data-i="fieldAppT"></span></button>
+    <div class="lang"><button data-l="th" class="on">ไทย</button><button data-l="en">EN</button></div>
+    <button class="hbtn out" id="outBtn" hidden><span class="ic">⎋</span><span class="tx" data-i="signOut"></span></button>
+  </div>
 </header>
 
 <div class="wrap">
@@ -247,9 +322,10 @@ tr:hover td{background:#fffaf3}
   <div class="body">
     <!-- STEP 1 -->
     <section class="step on" data-s="1">
+      <button class="btn" id="jobsBtn" style="width:100%;margin-bottom:14px">📂 <span data-i="jobsT"></span></button>
       <h2 data-i="s1t"></h2><p class="lead" data-i="s1d"></p>
       <div class="chips" id="prov"></div>
-      <div class="links"><a id="allProv" data-i="selAll"></a><a id="noProv" data-i="clear"></a></div>
+      <div class="links"><a id="allProv" role="button" tabindex="0" data-i="selAll"></a><a id="noProv" role="button" tabindex="0" data-i="clear"></a></div>
       <div class="note info"><span>🗺️</span><span data-i="s1map"></span></div>
     </section>
     <!-- STEP 2 -->
@@ -294,6 +370,8 @@ tr:hover td{background:#fffaf3}
       <div class="sw"><div><b data-i="atT"></b><small data-i="atD"></small></div><label class="toggle"><input type="checkbox" id="auto" checked><span></span></label></div>
       <div class="sw"><div><b data-i="irT"></b><small data-i="irD"></small></div><label class="toggle"><input type="checkbox" id="indep" checked><span></span></label></div>
       <div class="sw"><div><b data-i="dlT"></b><small data-i="dlD"></small></div><label class="toggle"><input type="checkbox" id="mklab" checked><span></span></label></div>
+      <div class="sw"><div><b data-i="admT"></b><small data-i="admD"></small>
+        <div class="chk"><label><input type="checkbox" id="lvD" checked><span data-i="lvDist"></span></label><label><input type="checkbox" id="lvS" checked><span data-i="lvSub"></span></label></div></div></div>
       <div class="sw"><div><b data-i="rsT"></b><small data-i="rsD"></small></div><label class="toggle"><input type="checkbox" id="dlr"><span></span></label></div>
       <div id="rsBox" hidden><span class="lbl" data-i="rsRes"></span><select id="rs"><option>20</option><option>30</option><option>60</option><option selected>100</option><option>250</option></select></div>
       <details><summary data-i="adv"></summary>
@@ -326,11 +404,12 @@ tr:hover td{background:#fffaf3}
   <div class="mapbox">
     <div id="map"></div>
     <div class="mp" id="layers">
+      <button id="lyrToggle"></button>
       <div class="basem"><button data-b="light" class="on" data-i="bLight"></button><button data-b="sat" data-i="bSat"></button></div>
       <div id="lyrBody"></div>
     </div>
     <div class="mp" id="hint" data-i="hint"></div>
-    <button class="mapbtn" id="fullBtn" title="Full screen">⤢</button>
+    <button class="mapbtn wide" id="fullBtn"><span class="ic">⛶</span><span class="tx" data-i="fullOn"></span></button>
     <button class="mapbtn pin" id="pinBtn">📍</button>
     <div id="labbar"></div>
   </div>
@@ -363,11 +442,21 @@ tr:hover td{background:#fffaf3}
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="expCsvP">⬇ CSV</button><button class="btn" id="expGjP">⬇ GeoJSON</button><span class="muted" style="font-size:12px;align-self:center" data-i="plotsExportNote"></span></div></div></div></div>
 <div class="modal" id="usersModal"><div style="width:min(860px,96vw);max-height:90vh"><div class="mh"><span data-i="users"></span><button id="usersClose">✕</button></div>
   <div style="padding:12px 16px;overflow:auto" id="usersBody"></div></div></div>
+<div class="modal" id="jobsModal"><div style="width:min(640px,96vw);max-height:86vh"><div class="mh"><span data-i="jobsT"></span><button onclick="$('#jobsModal').classList.remove('on')">✕</button></div>
+  <div style="padding:12px 16px;overflow:auto" id="jobsBody"></div></div></div>
 <div class="modal" id="imgModal" style="cursor:zoom-out"><img id="imgBig" style="max-width:94vw;max-height:92vh;border-radius:12px"></div>
 <script>
 /* ======================= i18n ======================= */
 const I = {
-th:{users:"👥 ผู้ใช้",plotsExportNote:"รูปถ่ายดูได้ใน Supabase Storage (bucket field-photos)",uName:"ชื่อ",uMail:"อีเมล",uAg:"หน่วยงาน",uRole:"บทบาท",uOk:"อนุมัติ",uSince:"สมัครเมื่อ",uSaved:"บันทึกแล้ว",
+th:{uSelf:"เปลี่ยนบทบาทหรือการอนุมัติของบัญชีตัวเองไม่ได้ (ป้องกันการล็อกตัวเองออก)",uDenied:"บันทึกไม่สำเร็จ: เฉพาะผู้ดูแลระบบเท่านั้นที่เปลี่ยนบทบาทได้",pEdit:"แก้ไข",pDel:"ลบ",pDelQ:"ลบจุดนี้? (ระบบเก็บประวัติไว้ ผู้ดูแลกู้คืนได้)",pOnlyOwner:"แก้ไข/ลบได้เฉพาะผู้บันทึกหรือผู้ดูแล",fullOn:"ขยายเต็มจอ",fullOff:"ย่อกลับ",jobsT:"เปิดผลวิเคราะห์ที่ผ่านมา",jNone:"ยังไม่มีผลวิเคราะห์ที่บันทึกไว้",jPeriods:"ช่วง",jOpening:"กำลังเปิดผลวิเคราะห์…",loading:"กำลังโหลด…",mMonthly:"รายเดือน",mSeason:"ทั้งฤดู",
+ vHow:["คนแรกเลือกช่วงเวลาแล้วกด “สร้างจุดและเริ่มแปล” ระบบสุ่มจุดชุดเดียวต่อช่วงเวลา","กด “คัดลอกลิงก์ให้ผู้แปลคนอื่น” แล้วส่งให้ผู้แปลคนที่ 2 ซึ่งต้องล็อกอินด้วยบัญชีของตัวเอง (สิทธิ์นักวิจัย)","แต่ละคนแปลจุดชุดเดียวกันโดยไม่เห็นคำตอบของกันและกัน ระบบบันทึกคำตอบแยกตามบัญชี","เมื่อแปลครบทุกจุดแล้ว ปุ่ม “คำนวณผล” จะปลดล็อก ระบบคำนวณ Kappa ระหว่างผู้แปล และผลรวม (เสียงข้างมาก) ให้อัตโนมัติ"],
+ vYou:"คุณกำลังแปลในชื่อ",vMe:"คุณ",vWho:"ผู้แปลในช่วงนี้",vBlindNote:"เห็นเฉพาะจำนวนที่แปล ไม่เห็นคำตอบของคนอื่น",vNoOne:"ยังไม่มีใครเริ่มแปล",
+ vBegin:"เริ่มแปล",vReview:"ทบทวนคำตอบของฉัน",vShare:"คัดลอกลิงก์ให้ผู้แปลคนอื่น",vCopied:"คัดลอกลิงก์แล้ว ส่งให้ผู้แปลคนที่ 2 ได้เลย (ต้องล็อกอินด้วยบัญชีตัวเอง)",
+ vLocked:"แปลให้ครบทุกจุดก่อน จึงจะเห็นความถูกต้อง เพื่อไม่ให้ผลแผนที่มีอิทธิพลต่อการแปล",vNeed2:"ต้องมีผู้แปลอย่างน้อย 2 คน จึงจะคำนวณความสอดคล้อง (Kappa) และผลรวมได้",
+ rCons:(n)=>`ผลรวมจากผู้แปล ${n} คน (เสียงข้างมาก) · ใช้รายงานในเปเปอร์`,rConsNote:(d)=>`จุดที่ผู้แปลตอบไม่ตรงกัน ${d} จุด ใช้เสียงข้างมาก ถ้าเสมอกันจะตัดออก · ตอบ “ไม่แน่ใจ” ไม่นับ`,
+ loadT:"กำลังวิเคราะห์ข้อมูล…",loadD:"ประมวลผลบน Google Earth Engine ผลจะแสดงที่นี่อัตโนมัติเมื่อเสร็จ",elapsed:"ใช้เวลาแล้ว",remain:"เหลือประมาณ",loadTips:["ระหว่างรอ ดูชั้นภาพดาวเทียมก่อน/หลังไฟ ได้หลังวิเคราะห์เสร็จ","เปิดหน้านี้ค้างไว้ได้ ไม่ต้องกดซ้ำ","รอบแรกของแต่ละช่วงเวลาใช้เวลามากที่สุด เพราะต้องสร้างภาพไร้เมฆ"],errT:"การวิเคราะห์ไม่สำเร็จ",errD:"ดูรายละเอียดใน “บันทึกการทำงาน (log)” ทางซ้าย แล้วลองใหม่อีกครั้ง",
+ usersT:"ผู้ใช้",fieldAppT:"แอปภาคสนาม",signOut:"ออกจากระบบ",layersT:"ชั้นข้อมูล",roleName:{officer:"เจ้าหน้าที่",researcher:"นักวิจัย",admin:"ผู้ดูแล"},
+ users:"👥 ผู้ใช้",plotsExportNote:"รูปถ่ายดูได้ใน Supabase Storage (bucket field-photos)",uName:"ชื่อ",uMail:"อีเมล",uAg:"หน่วยงาน",uRole:"บทบาท",uOk:"อนุมัติ",uSince:"สมัครเมื่อ",uSaved:"บันทึกแล้ว",
  roleOpt:{officer:"เจ้าหน้าที่",researcher:"นักวิจัย",admin:"ผู้ดูแล"},
  fieldApp:"📱 แอปภาคสนาม",pinT:"ปักจุดข้อมูลภาคสนาม",pinOn:"คลิกบนแผนที่ตรงตำแหน่งที่สำรวจ (กด Esc เพื่อยกเลิก)",
  appHow:"สแกน QR ด้วยมือถือ แล้วกด “เพิ่มไปยังหน้าจอโฮม” เพื่อใช้เหมือนแอป บันทึกได้แม้ไม่มีสัญญาณ และระบบจะส่งให้เองเมื่อกลับมามีเน็ต",
@@ -414,7 +503,7 @@ th:{users:"👥 ผู้ใช้",plotsExportNote:"รูปถ่ายดู
  none:"ไม่มี",min:"นาที",files:"ไฟล์",pts:"จุด",
  back:"← ย้อนกลับ",next:"ถัดไป →",run:"▶ เริ่มวิเคราะห์",newRun:"↺ วิเคราะห์ใหม่",cancelView:"กลับไปแก้ค่า",
  logT:"บันทึกการทำงาน (log)",
- stages:{connect:"เชื่อมต่อ Google Earth Engine",hotspots:"อ่านและกรองจุดความร้อน",rbr:"สร้างภาพไร้เมฆและคำนวณ RBR",reference:"สกัดรอยไหม้อิสระ (MODIS + Landsat AI)",validate:"ตรวจความถูกต้องและปรับเกณฑ์",area:"สรุปพื้นที่ไหม้รายจังหวัด",raster:"ดึงไฟล์ GeoTIFF",package:"จัดเตรียมไฟล์ดาวน์โหลด"},
+ stages:{connect:"เชื่อมต่อ Google Earth Engine",admin:"โหลดขอบเขตอำเภอและตำบล",hotspots:"อ่านและกรองจุดความร้อน",rbr:"สร้างภาพไร้เมฆและคำนวณ RBR",reference:"สกัดรอยไหม้อิสระ (MODIS + Landsat AI)",validate:"ตรวจความถูกต้องและปรับเกณฑ์",area:"สรุปพื้นที่ไหม้รายจังหวัด",raster:"ดึงไฟล์ GeoTIFF",package:"จัดเตรียมไฟล์ดาวน์โหลด"},
  runT:"กำลังวิเคราะห์…",runDone:"วิเคราะห์เสร็จแล้ว",runErr:"เกิดข้อผิดพลาด",runSub:"ปิดหน้านี้ไม่ได้ระหว่างประมวลผล ผลจะขึ้นด้านขวาเมื่อเสร็จ",runDoneSub:"ดูผลในแผนที่และแท็บด้านขวา",
  bLight:"แผนที่",bSat:"ดาวเทียม",gImg:"ภาพดาวเทียมจริง",gInd:"ข้อมูลอ้างอิงอิสระ",lScar:"รอยไหม้จาก AI (Landsat 30 ม.)",lScarE:"ขอบเขตรอยไหม้ AI",lMcd:"พื้นที่ไหม้ MODIS MCD64A1 (500 ม.)",
  scarHint:"Random Forest เทรนด้วย label จาก MCD64A1 ไม่ใช้ Sentinel-2 หรือ VIIRS",indT:"เทียบกับข้อมูลอ้างอิงอิสระ (ไม่ใช่ VIIRS)",vsScar:"แผนที่นี้ เทียบกับ รอยไหม้ AI (Landsat)",vsMcd:"แผนที่นี้ เทียบกับ MODIS MCD64A1",
@@ -434,7 +523,7 @@ th:{users:"👥 ผู้ใช้",plotsExportNote:"รูปถ่ายดู
  cmRef:"อ้างอิง (VIIRS)",cmPred:"แผนที่",burned:"ไหม้",unburned:"ไม่ไหม้",oa:"ความถูกต้องรวม (OA)",prod:"Producer's (ไหม้)",user:"User's (ไหม้)",nval:"จุดทดสอบ",
  accNote:"วัดผลกับจุดทดสอบครึ่งที่ไม่ได้ใช้ปรับเกณฑ์ · อ้างอิง = อยู่ในรัศมีที่กำหนดจากจุด VIIRS ระหว่างภาพก่อนไฟกับหลังไฟ",
  kLevels:["ต่ำมาก","ต่ำ","พอใช้","ปานกลาง","ดี","ดีมาก"],
- fdesc:{"NorthFire_results.zip":["ดาวน์โหลดทั้งหมด (ZIP)","ทุกไฟล์ด้านล่างรวมในไฟล์เดียว"],"burn_area_by_province_ha.csv":["พื้นที่ไหม้รายจังหวัด","ทุกระดับความรุนแรง หน่วยเฮกตาร์"],"accuracy_summary.csv":["สรุปความถูกต้อง","OA, Kappa ทั้งเกณฑ์คงที่และอัตโนมัติ"],"dl_labels_agree.csv":["ชุด label สำหรับ AI","จุดที่แผนที่และ VIIRS ตรงกัน"],"hotspots_by_province_month.csv":["จุดความร้อนรายเดือน","นับแยกจังหวัด"],"hotspots_points.csv":["พิกัดจุดความร้อน","เฉพาะในพื้นที่และฤดูที่เลือก"],"params.json":["พารามิเตอร์การรัน","ใช้อ้างอิงในเปเปอร์ (reproducibility)"],"provinces.geojson":["ขอบเขตจังหวัด","GeoJSON สำหรับ GIS"]},fInt:["ผลการแปลภาพ","ทุกผู้แปล พร้อมค่าแผนที่"],fFld:["ผลเทียบจุดภาคสนาม","สถานะภาคสนามเทียบกับแผนที่"],
+ fdesc:{"NorthFire_results.zip":["ดาวน์โหลดทั้งหมด (ZIP)","ทุกไฟล์ด้านล่างรวมในไฟล์เดียว"],"burn_area_by_province_ha.csv":["พื้นที่ไหม้รายจังหวัด","ทุกระดับความรุนแรง หน่วยเฮกตาร์"],"accuracy_summary.csv":["สรุปความถูกต้อง","OA, Kappa ทั้งเกณฑ์คงที่และอัตโนมัติ"],"dl_labels_agree.csv":["ชุด label สำหรับ AI","จุดที่แผนที่และ VIIRS ตรงกัน"],"hotspots_by_province_month.csv":["จุดความร้อนรายเดือน","นับแยกจังหวัด"],"hotspots_points.csv":["พิกัดจุดความร้อน","เฉพาะในพื้นที่และฤดูที่เลือก"],"params.json":["พารามิเตอร์การรัน","ใช้อ้างอิงในเปเปอร์ (reproducibility)"],"provinces.geojson":["ขอบเขตจังหวัด","GeoJSON สำหรับ GIS"]},fDist:["พื้นที่ไหม้รายอำเภอ","ทุกระดับความรุนแรง หน่วยเฮกตาร์"],fSub:["พื้นที่ไหม้รายตำบล","ทุกระดับความรุนแรง หน่วยเฮกตาร์"],fGj:["ขอบเขต","GeoJSON สำหรับ GIS"],fInt:["ผลการแปลภาพ","ทุกผู้แปล พร้อมค่าแผนที่"],fFld:["ผลเทียบจุดภาคสนาม","สถานะภาคสนามเทียบกับแผนที่"],
  fVal:["จุดตรวจความถูกต้อง","ค่า RBR, dNDVI, LULC และระยะถึงจุดความร้อน"],fTif:["ภาพ GeoTIFF","EPSG:32647"],
  ins:{
   burned:(a,p,t)=>`ช่วง <b>${t}</b> มีพื้นที่ไหม้ <b>${a}</b> คิดเป็น <b>${p}</b> ของพื้นที่ที่เลือก`,
@@ -457,7 +546,15 @@ th:{users:"👥 ผู้ใช้",plotsExportNote:"รูปถ่ายดู
  sat:{SV:"VIIRS S-NPP",J1V:"VIIRS NOAA-20",J2V:"VIIRS NOAA-21",M:"MODIS"},
  pop:{rbr:"RBR",dnbr:"dNBR",dndvi:"dNDVI",sev:"ระดับ",lulc:"การใช้ที่ดิน",lu:["-","ป่า","เกษตร","อื่นๆ"],load:"กำลังอ่านค่า…",na:"ไม่มีข้อมูล (นอกพื้นที่หรือถูก mask)"}
 },
-en:{users:"👥 Users",plotsExportNote:"Photos are in Supabase Storage (bucket field-photos)",uName:"Name",uMail:"E-mail",uAg:"Agency",uRole:"Role",uOk:"Approved",uSince:"Joined",uSaved:"Saved",
+en:{uSelf:"You cannot change your own role or approval (prevents locking yourself out)",uDenied:"Not saved: only administrators can change roles",pEdit:"Edit",pDel:"Delete",pDelQ:"Delete this point? (history is kept; an admin can restore it)",pOnlyOwner:"Only the recorder or an admin can edit or delete",fullOn:"Full screen",fullOff:"Exit full screen",jobsT:"Open a past analysis",jNone:"No saved analyses yet",jPeriods:"periods",jOpening:"Opening analysis…",loading:"Loading…",mMonthly:"Monthly",mSeason:"Season",
+ vHow:["The first interpreter picks a period and presses “Create points and start”; one sample is drawn per period","Press “Copy link for other interpreters” and send it to interpreter 2, who signs in with their own account (researcher role)","Everyone labels the same points without seeing each other's answers; labels are stored per account","When you have labelled every point, “Compute results” unlocks: Kappa between interpreters and a majority-vote consensus are calculated automatically"],
+ vYou:"You are labelling as",vMe:"you",vWho:"Interpreters for this period",vBlindNote:"counts only, answers stay hidden",vNoOne:"Nobody has started yet",
+ vBegin:"Start labelling",vReview:"Review my answers",vShare:"Copy link for other interpreters",vCopied:"Link copied. Send it to interpreter 2 (they sign in with their own account)",
+ vLocked:"Label every point first; accuracy stays hidden so the map cannot influence you",vNeed2:"At least 2 interpreters are needed for agreement (Kappa) and the consensus",
+ rCons:(n)=>`Consensus of ${n} interpreters (majority vote) · report this one`,rConsNote:(d)=>`${d} points disagreed; majority vote used, ties dropped · “unsure” answers not counted`,
+ loadT:"Analysing…",loadD:"Running on Google Earth Engine; results appear here automatically",elapsed:"Elapsed",remain:"About",loadTips:["After the run, compare pre/post-fire satellite layers on the map","You can keep this page open; no need to press again","The first step of each period is slowest: cloud-free composites are built"],errT:"Analysis failed",errD:"See the processing log on the left and try again",
+ usersT:"Users",fieldAppT:"Field app",signOut:"Sign out",layersT:"Layers",roleName:{officer:"Officer",researcher:"Researcher",admin:"Admin"},
+ users:"👥 Users",plotsExportNote:"Photos are in Supabase Storage (bucket field-photos)",uName:"Name",uMail:"E-mail",uAg:"Agency",uRole:"Role",uOk:"Approved",uSince:"Joined",uSaved:"Saved",
  roleOpt:{officer:"Officer",researcher:"Researcher",admin:"Admin"},
  fieldApp:"📱 Field app",pinT:"Pin a field observation",pinOn:"Click the surveyed location on the map (Esc to cancel)",
  appHow:"Scan with a phone and choose “Add to Home Screen” to use it like an app. It saves without signal and uploads automatically later",
@@ -504,7 +601,7 @@ en:{users:"👥 Users",plotsExportNote:"Photos are in Supabase Storage (bucket f
  none:"none",min:"min",files:"file(s)",pts:"points",
  back:"← Back",next:"Next →",run:"▶ Run analysis",newRun:"↺ New analysis",cancelView:"Edit settings",
  logT:"Processing log",
- stages:{connect:"Connect to Google Earth Engine",hotspots:"Read and filter hotspots",rbr:"Cloud-free composites and RBR",reference:"Independent scars (MODIS + Landsat AI)",validate:"Validate and tune threshold",area:"Burned area per province",raster:"Fetch GeoTIFF",package:"Prepare downloads"},
+ stages:{connect:"Connect to Google Earth Engine",admin:"Load district and sub-district boundaries",hotspots:"Read and filter hotspots",rbr:"Cloud-free composites and RBR",reference:"Independent scars (MODIS + Landsat AI)",validate:"Validate and tune threshold",area:"Burned area per province",raster:"Fetch GeoTIFF",package:"Prepare downloads"},
  runT:"Analysing…",runDone:"Analysis complete",runErr:"Something went wrong",runSub:"Keep this page open; results appear on the right",runDoneSub:"Explore the map and the tabs on the right",
  bLight:"Map",bSat:"Satellite",gImg:"Satellite imagery",gInd:"Independent references",lScar:"AI burn scars (Landsat 30 m)",lScarE:"AI burn-scar outline",lMcd:"MODIS MCD64A1 burned area (500 m)",
  scarHint:"Random Forest trained on MCD64A1 labels; no Sentinel-2 or VIIRS used",indT:"Agreement with independent references (not VIIRS)",vsScar:"This map vs AI burn scars (Landsat)",vsMcd:"This map vs MODIS MCD64A1",
@@ -524,7 +621,7 @@ en:{users:"👥 Users",plotsExportNote:"Photos are in Supabase Storage (bucket f
  cmRef:"Reference (VIIRS)",cmPred:"Map",burned:"Burned",unburned:"Unburned",oa:"Overall accuracy",prod:"Producer's (burned)",user:"User's (burned)",nval:"Test points",
  accNote:"Scored on the held-out half not used for tuning · reference = within buffer of a VIIRS hotspot between pre- and post-fire images",
  kLevels:["poor","slight","fair","moderate","substantial","almost perfect"],
- fdesc:{"NorthFire_results.zip":["Download everything (ZIP)","All files below in one archive"],"burn_area_by_province_ha.csv":["Burned area by province","All severity classes, hectares"],"accuracy_summary.csv":["Accuracy summary","OA and Kappa, fixed and auto threshold"],"dl_labels_agree.csv":["AI training labels","Points where map and VIIRS agree"],"hotspots_by_province_month.csv":["Monthly hotspots","Per province"],"hotspots_points.csv":["Hotspot coordinates","Selected area and seasons only"],"params.json":["Run parameters","For reproducibility in the paper"],"provinces.geojson":["Province boundaries","GeoJSON for GIS"]},fInt:["Interpretation results","All interpreters, with map values"],fFld:["Field-plot check","Field status vs map"],
+ fdesc:{"NorthFire_results.zip":["Download everything (ZIP)","All files below in one archive"],"burn_area_by_province_ha.csv":["Burned area by province","All severity classes, hectares"],"accuracy_summary.csv":["Accuracy summary","OA and Kappa, fixed and auto threshold"],"dl_labels_agree.csv":["AI training labels","Points where map and VIIRS agree"],"hotspots_by_province_month.csv":["Monthly hotspots","Per province"],"hotspots_points.csv":["Hotspot coordinates","Selected area and seasons only"],"params.json":["Run parameters","For reproducibility in the paper"],"provinces.geojson":["Province boundaries","GeoJSON for GIS"]},fDist:["Burned area by district","All classes, hectares"],fSub:["Burned area by sub-district","All classes, hectares"],fGj:["Boundaries","GeoJSON for GIS"],fInt:["Interpretation results","All interpreters, with map values"],fFld:["Field-plot check","Field status vs map"],
  fVal:["Validation points","RBR, dNDVI, LULC and distance to hotspot"],fTif:["GeoTIFF raster","EPSG:32647"],
  ins:{
   burned:(a,p,t)=>`In <b>${t}</b>, <b>${a}</b> burned, <b>${p}</b> of the selected area`,
@@ -563,9 +660,11 @@ function applyLang(){
   document.documentElement.lang=LANG;
   $$("[data-i]").forEach(e=>{const v=t(e.dataset.i); if(typeof v==="string") e.innerHTML=v;});
   $$(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===LANG));
+  if(typeof renderWho==="function"){ renderWho(); lyrToggleText(); setHdr(); }
   renderStepper(); renderProvChips(); renderSensorBar(); renderFiles(); stepNotes(); renderReview(); updateFoot(); legend(); buildLayerPanel();
   if(S.step==="run"&&S.jobDone&&S.res){ $("#runTitle").textContent=t("runDone"); $("#runSub").textContent=t("runDoneSub"); renderStages("done"); }
   if(S.res) renderResults();
+  else if(LOAD.timer) loadingTabs();
   else emptyTabs();
 }
 $$(".lang button").forEach(b=>b.onclick=()=>{LANG=b.dataset.l; try{localStorage.setItem("nf_lang",LANG)}catch(e){} applyLang();});
@@ -698,14 +797,16 @@ function params(){
     sensor:"auto",provinces:selProv(),viirs_conf:$$("#conf .chip.on").map(c=>c.dataset.v),
     burn_th:+$("#burn").value,buffer_m:+$("#buf").value,cloud_th:+$("#cs").value,n_valid:+$("#nv").value,
     stats_scale:+$("#ss").value,n_labels:+$("#nl").value,make_labels:$("#mklab").checked,
-    phenology_fix:$("#phen").checked,independent_ref:$("#indep").checked,auto_threshold:$("#auto").checked,
+    phenology_fix:$("#phen").checked,independent_ref:$("#indep").checked,
+    admin_levels:[$("#lvD").checked&&"district",$("#lvS").checked&&"subdistrict"].filter(Boolean),auto_threshold:$("#auto").checked,
     download_raster:$("#dlr").checked,raster_scale:+$("#rs").value};
 }
-const STAGES=["connect","hotspots","rbr","reference","validate","area","raster","package"];
+const STAGES=["connect","admin","hotspots","rbr","reference","validate","area","raster","package"];
 async function runJob(){
   const fd=new FormData(); fd.append("params",JSON.stringify(params())); S.files.forEach(f=>fd.append("firms",f));
   S.jobDone=false; go("run"); $("#runTitle").textContent=t("runT"); $("#runSub").textContent=t("runSub"); $("#log").textContent="";
-  renderStages("connect");
+  renderStages("connect"); startLoading();
+  $$("#tabs > button").forEach(x=>x.classList.toggle("on",x.dataset.t==="summary")); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t-summary"));
   const r=await NFAuth.api("/api/jobs",{method:"POST",body:fd}); const j=await r.json();
   if(!r.ok){ finish(false, j.detail); return; }
   poll(j.job_id);
@@ -719,14 +820,15 @@ async function poll(id){
   const j=await (await NFAuth.api(`/api/jobs/${id}`)).json();
   $("#bar").style.width=(j.progress*100).toFixed(0)+"%"; $("#log").textContent=j.log.join("\n"); $("#log").scrollTop=1e9;
   renderStages(j.status==="done"?"done":j.stage);
-  if(j.status==="done"){ S.job=id; S.res=j.result; finish(true); return; }
+  LOAD.p=j.progress||0; LOAD.stage=j.stage||LOAD.stage;
+  if(j.status==="done"){ S.job=id; S.res=j.result; finish(true); try{history.replaceState(null,"","?job="+id)}catch(e){} if(POLL_AFTER){const f=POLL_AFTER; POLL_AFTER=null; f();} return; }
   if(j.status==="error"){ finish(false, j.result.error); return; }
   setTimeout(()=>poll(id),2000);
 }
 function finish(ok,msg){
-  S.jobDone=true; $("#runTitle").textContent=ok?t("runDone"):t("runErr");
+  S.jobDone=true; stopLoading(); $("#runTitle").textContent=ok?t("runDone"):t("runErr");
   $("#runSub").innerHTML=ok?t("runDoneSub"):note("bad",msg||"");
-  if(ok){ $("#bar").style.width="100%"; renderResults(); }
+  if(ok){ $("#bar").style.width="100%"; renderResults(); } else errorTabs(msg);
   renderStepper(); updateFoot();
 }
 
@@ -765,6 +867,10 @@ function buildLayerPanel(){
     h+=row("burn",t("lBurn")+(cur?` (RBR ≥ ${cur.th_auto})`:""),sq("#ff3d00"));
     h+=row("rbr",t("lRbr"),sq("linear-gradient(90deg,#2c7bb6,#ffffbf,#d7191c)"),
       `<div class="ramp" style="background:linear-gradient(90deg,#2c7bb6,#ffffbf,#fdae61,#d7191c)"></div><div class="rampl"><span>−0.1 ${t("rbrLo")}</span><span>0.7 ${t("rbrHi")}</span></div>`);
+    const al=Object.keys(S.res.admin_levels||{});
+    if(al.length) h+=`<div class="lyr"><div class="top"><span class="sw2" style="background:linear-gradient(90deg,#fff7ec,#fc8d59,#7f0000)"></span><label>${t("lChoro")}</label></div>
+      <div class="seg" id="chSeg" style="margin:6px 0 0 22px">${["",...al].map(l=>`<button data-c="${l}" class="${l===CH.level?"on":""}" style="padding:4px 8px;font-size:12px">${l?t(l==="district"?"lvDist":"lvSub"):t("chNone")}</button>`).join("")}</div>
+      ${CH.level?`<div class="cleg"><span>0</span>${CH_COL.map(c=>`<i style="background:${c}"></i>`).join("")}<span>≥30%</span></div>`:""}</div>`;
     h+=`<div class="opac">${t("opac")}<input type="range" id="opac" min="0.2" max="1" step="0.05" value="${OPAC}"></div>`;
     if(cur&&(cur.scar_tiles||cur.mcd_tiles)){
       h+=`<div class="grp">${t("gInd")}</div>`;
@@ -782,6 +888,7 @@ function buildLayerPanel(){
   $("#lyrBody").innerHTML=h;
   if($("#period")) $("#period").onchange=e=>{S.period=e.target.value; buildLayerPanel(); showPeriod(); if(S.res) renderResults();};
   $$("#lyrBody input[type=checkbox]").forEach(i=>i.onchange=()=>{ON[i.id.slice(3)]=i.checked; buildLayerPanel(); showPeriod();});
+  $$("#chSeg button").forEach(b=>b.onclick=()=>{CH.level=b.dataset.c; buildLayerPanel(); showChoro();});
   if($("#opac")) $("#opac").oninput=e=>{OPAC=+e.target.value; ["sev","rbr","burn"].forEach(k=>LY[k]&&LY[k].setOpacity(OPAC));};
 }
 function legend(){}
@@ -796,6 +903,7 @@ function showPeriod(){
   const SRC={pre:"pre_fc_tiles",post:"post_fc_tiles",tc:"post_tc_tiles",scar:"scar_tiles",scarE:"scar_edge_tiles",mcd:"mcd_tiles"};
   ["pre","post","tc","rbr","sev","burn","mcd","scar","scarE","hs"].forEach(k=>{ if(ON[k]&&LY[k]&&(!SRC[k]||l[SRC[k]])) LY[k].addTo(map); });
   if(provLayer&&ON.prov) provLayer.bringToFront();
+  if(typeof showChoro==="function") showChoro();
 }
 map.on("click",async e=>{
   if(!S.res||!S.period||FP.pinning||$("#pinModal").classList.contains("on")) return; const P=t("pop");
@@ -819,10 +927,27 @@ const kLevel = k => t("kLevels")[k<0?0:k<=.2?1:k<=.4?2:k<=.6?3:k<=.8?4:5];
 const kColor = k => k>.6?["#15803d","#ecfdf3"]:k>.4?["#b45309","#fff7e6"]:["#b91c1c","#fef2f2"];
 const per = (y,p) => `${y} ${p}`;
 
+let LOAD={t0:0,timer:null,stage:"connect",p:0};
+function loadingTabs(){
+  const sec=Math.round((Date.now()-LOAD.t0)/1000), mm=String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");
+  const est=LOAD.p>0.05?Math.max(0,Math.round(sec/LOAD.p-sec)):null;
+  const tip=t("loadTips")[Math.floor(sec/8)%t("loadTips").length];
+  const html=`<div class="loading"><div class="flame">🔥</div><h3>${t("loadT")}</h3><div class="muted" style="font-size:13px">${t("loadD")}</div>
+    <div class="stage">${t("stages")[LOAD.stage]||""}</div>
+    <div class="bar"><i style="width:${Math.max(3,LOAD.p*100).toFixed(0)}%"></i></div>
+    <div class="meta"><span>${(LOAD.p*100).toFixed(0)}%</span><span>${t("elapsed")} ${mm}${est!=null?` · ${t("remain")} ${Math.ceil(est/60)} ${t("min")}`:""}</span></div>
+    <div class="skel"><div></div><div></div><div></div><div></div></div><div class="tip">💡 ${tip}</div></div>`;
+  ["summary","table","acc","verify","files"].forEach(x=>$("#t-"+x).innerHTML=html);
+}
+function startLoading(){ LOAD.t0=Date.now(); LOAD.p=0; LOAD.stage="connect"; S.res=null; clearInterval(LOAD.timer); loadingTabs(); LOAD.timer=setInterval(loadingTabs,1000);
+  Object.values(LY).forEach(x=>x&&map.removeLayer(x)); buildLayerPanel(); }
+function stopLoading(){ clearInterval(LOAD.timer); LOAD.timer=null; }
+function errorTabs(msg){ ["summary","table","acc","verify","files"].forEach(x=>$("#t-"+x).innerHTML=`<div class="errbox"><div class="big" style="font-size:34px">⚠️</div><b>${t("errT")}</b><br><span class="muted">${t("errD")}</span>${msg?note("bad",msg):""}</div>`); }
 function emptyTabs(){ ["summary","table","acc","verify","files"].forEach(x=>$("#t-"+x).innerHTML=`<div class="empty"><div class="big">🔥</div><b>${t("emptyT")}</b><br>${t("emptyD")}</div>`); }
 $$("#tabs > button").forEach(b=>b.onclick=()=>{ $$("#tabs > button").forEach(x=>x.classList.toggle("on",x===b)); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t-"+b.dataset.t)); });
 
 function renderResults(){
+  CH.gj={};
   const R=S.res, lay=R.layers.filter(l=>!l.skipped);
   if(!S.period && lay.length) S.period=lay[lay.length-1].id;
   buildLayerPanel(); styleProv(); showPeriod();
@@ -848,6 +973,11 @@ function renderResults(){
     if(useAuto&&m.th_auto<=0.07) ins.push(["warn",t("thLow")(m.th_auto)]); }
   if(keys.length>1){ const tot=k=>area.filter(a=>a.year+"_"+a.period===k).reduce((s,r)=>s+(useAuto?r.ha_burned_auto:burned(r)),0);
     const f=tot(keys[0]), l2=tot(keys[keys.length-1]); if(f>0){ const c=(l2-f)/f; ins.push(["info",(c>=0?In.trendUp:In.trendDn)(keys[0].replace("_"," "),keys[keys.length-1].replace("_"," "),pct(Math.abs(c)))]);}}
+  const topUnit=(lvl)=>{ const rs=((R.area_units||{})[lvl]||[]).filter(r=>r.year+"_"+r.period===cur); if(!rs.length) return null;
+    const v=r=>useAuto?r.ha_burned_auto:burned(r); return rs.sort((a,b)=>v(b)-v(a)).slice(0,10).map(r=>({...r,_v:v(r)})); };
+  const td=topUnit("district"), ts=topUnit("subdistrict");
+  if(td&&td[0]._v>0) ins.push(["info",t("insTopD")(td[0].district,PNAME(td[0].province),ua(td[0]._v),td[0].unit_area_ha?pct(td[0]._v/td[0].unit_area_ha):"–")]);
+  if(ts&&ts[0]._v>0) ins.push(["info",t("insTopS")(ts[0].subdistrict,ts[0].district,ua(ts[0]._v),ts[0].unit_area_ha?pct(ts[0]._v/ts[0].unit_area_ha):"–")]);
   if(R.hotspots.length){ const mm={}; R.hotspots.forEach(h=>mm[h.month]=(mm[h.month]||0)+h.n_hotspots); const pk=Object.entries(mm).sort((a,b)=>b[1]-a[1])[0]; ins.push(["info",In.peak(pk[0],pk[1].toLocaleString())]); }
   R.layers.filter(l=>l.skipped).forEach(l=>ins.push(["warn",In.skip(l.id.replace("_"," "),l.n_pre,l.n_post)]));
 
@@ -858,7 +988,7 @@ function renderResults(){
     <div class="kpi" style="background:${kc[1]}"><small>${t("kAcc")}</small><div style="color:${kc[0]}">${kap!=null?kap.toFixed(2):"–"}</div><em>${kap!=null?kLevel(kap)+" · OA "+pct(m.auto.overall_accuracy):""}</em></div>
   </div>
   <div class="insights">${ins.map(([k,h])=>note(k,h,{info:"💡",ok:"✅",warn:"⚠️",bad:"⛔"}[k])).join("")}</div>
-  <div class="charts"><div><canvas id="c1"></canvas></div><div><canvas id="c2"></canvas></div></div>`;
+  <div class="charts"><div><canvas id="c1"></canvas></div><div><canvas id="c2"></canvas></div>${td?`<div><canvas id="c3"></canvas></div>`:""}${ts?`<div><canvas id="c4"></canvas></div>`:""}</div>`;
   Chart.defaults.font.family="IBM Plex Sans Thai"; Chart.defaults.color="#6e635a";
   if(rows.length){
     const srt=[...rows].sort((a,b)=>burned(b)-burned(a));
@@ -876,15 +1006,13 @@ function renderResults(){
       options:{maintainAspectRatio:false,plugins:{title:{display:true,text:t("cHs"),font:{weight:600}},legend:{display:false}},scales:{y:{grid:{color:"#eee5d9"}},x:{grid:{display:false}}}}}));
   }
 
-  // table
-  const uName=t(S.unit==="km2"?"uKm2":S.unit==="ha"?"uHa":"uRai");
-  const head=[t("thYear"),t("thProv"),...t("cls"),t("thBurn"),t("thAuto"),t("thPct")];
-  const body=area.map(r=>{const pa=PA[r.province]; return [per(r.year,r.period),PNAME(r.province),...["ER_high","ER_low","Unburned","Low","ModLow","ModHigh","High"].map(c=>uv(r["ha_"+c])),uv(burned(r)),uv(r.ha_burned_auto||0),pa?((useAuto?r.ha_burned_auto:burned(r))/pa*100).toFixed(1):""]});
-  $("#t-table").innerHTML=`<div class="tools"><span class="muted">${uName}</span><button class="btn" id="expCsv">${t("exportCsv")}</button></div>
-    <table><tr>${head.map((h,i)=>`<th class="${i<2?"l":""}">${h}</th>`).join("")}</tr>${body.map(r=>`<tr>${r.map((v,i)=>`<td class="${i<2?"l":""}">${i>=2&&i<head.length-1?(+v).toLocaleString():v}</td>`).join("")}</tr>`).join("")}</table>
-    <div class="muted" style="font-size:12px;margin-top:8px">${t("tabNote")}</div>`;
-  $("#expCsv").onclick=()=>{ const csv="\ufeff"+[head.map(h=>h+(h===t("thPct")||h===t("thYear")||h===t("thProv")?"":` (${uName})`)),...body].map(r=>r.map(v=>`"${v}"`).join(",")).join("\n");
-    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`northfire_area_${S.unit}.csv`; a.click(); };
+  const topChart=(id,rows,lab,title)=>{ if(!rows||!$(id)) return; charts.push(new Chart($(id),{type:"bar",
+    data:{labels:rows.map(lab),datasets:[{label:t("kBurn"),data:rows.map(r=>uv(r._v)),backgroundColor:"#e4572e",borderRadius:4}]},
+    options:{indexAxis:"y",maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:`${title} (${t(S.unit==="km2"?"uKm2":S.unit==="ha"?"uHa":"uRai")}) · ${cur.replace("_"," ")}`,font:{weight:600}}},scales:{x:{grid:{color:"#eee5d9"}},y:{grid:{display:false}}}}})); };
+  topChart("#c3",td,r=>r.district,t("topD")); topChart("#c4",ts,r=>`${r.subdistrict} (${r.district})`,t("topS"));
+
+  // table (province / district / sub-district)
+  renderTable(cur,useAuto);
 
   // accuracy
   if(!R.metrics.length) $("#t-acc").innerHTML=`<div class="empty"><div class="big">🎯</div>${t("accNone")}</div>`;
@@ -911,7 +1039,7 @@ function renderFilesTab(){
   const R=S.res; if(!R) return;
   const fd=t("fdesc"), ord=f=>f.endsWith(".zip")?0:f.endsWith(".tif")?3:f.startsWith("validation")?2:1;
   $("#t-files").innerHTML=`<div class="files">${[...R.files].sort((a,b)=>ord(a)-ord(b)).map(f=>{
-    const d=fd[f]||(f.startsWith("interpretation")?[t("fInt")[0]+" · "+f.slice(15,-4).replace("_"," "),t("fInt")[1]]:f.startsWith("field_check")?[t("fFld")[0]+" · "+f.slice(12,-4).replace("_"," "),t("fFld")[1]]:f.startsWith("validation")?[t("fVal")[0]+" · "+f.slice(11,-4).replace("_"," "),t("fVal")[1]]:f.endsWith(".tif")?[f,t("fTif")[1]]:[f,""]);
+    const d=fd[f]||(f==="burn_area_by_district_ha.csv"?t("fDist"):f==="burn_area_by_subdistrict_ha.csv"?t("fSub"):/s\.geojson$/.test(f)?[t("fGj")[0]+" · "+f,t("fGj")[1]]:f.startsWith("interpretation")?[t("fInt")[0]+" · "+f.slice(15,-4).replace("_"," "),t("fInt")[1]]:f.startsWith("field_check")?[t("fFld")[0]+" · "+f.slice(12,-4).replace("_"," "),t("fFld")[1]]:f.startsWith("validation")?[t("fVal")[0]+" · "+f.slice(11,-4).replace("_"," "),t("fVal")[1]]:f.endsWith(".tif")?[f,t("fTif")[1]]:[f,""]);
     const ic=f.endsWith(".zip")?"📦":f.endsWith(".tif")?"🗺️":f.endsWith(".json")||f.endsWith(".geojson")?"🧾":"📊";
     return `<a class="file ${f.endsWith(".zip")?"zip":""}" href="/api/jobs/${S.job}/files/${f}" download><span class="ic">${ic}</span><span><b>${d[0]}</b><small>${d[1]}${d[0]!==f?" · "+f:""}</small></span></a>`}).join("")}</div>`;
 }
@@ -920,14 +1048,34 @@ function renderFilesTab(){
 /* ======================= map size ======================= */
 (function(){
   const mb=$(".mapbox"), sp=$("#split"); let y0=0,h0=0,drag=false;
-  try{ const h=localStorage.getItem("nf_mapH"); if(h) mb.style.setProperty("--mapH",h); }catch(e){}
+  try{ const h=localStorage.getItem("nf_mapH2"); if(h) mb.style.setProperty("--mapH",h); }catch(e){}
   sp.addEventListener("mousedown",e=>{drag=true;y0=e.clientY;h0=mb.getBoundingClientRect().height;document.body.style.userSelect="none";});
   window.addEventListener("mousemove",e=>{ if(!drag) return; const h=Math.max(380,Math.min(window.innerHeight*0.95,h0+e.clientY-y0)); mb.style.setProperty("--mapH",h+"px"); map.invalidateSize(); });
-  window.addEventListener("mouseup",()=>{ if(!drag) return; drag=false; document.body.style.userSelect=""; try{localStorage.setItem("nf_mapH",mb.style.getPropertyValue("--mapH"))}catch(e){} });
-  $("#fullBtn").onclick=()=>{ mb.classList.toggle("full"); $("#fullBtn").textContent=mb.classList.contains("full")?"✕":"⤢"; setTimeout(()=>map.invalidateSize(),50); };
+  window.addEventListener("mouseup",()=>{ if(!drag) return; drag=false; document.body.style.userSelect=""; try{localStorage.setItem("nf_mapH2",mb.style.getPropertyValue("--mapH"))}catch(e){} });
+  $("#fullBtn").onclick=()=>setFull(!mb.classList.contains("full"));
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&mb.classList.contains("full")&&!S.blind) setFull(false); });
   window.addEventListener("resize",()=>map.invalidateSize());
 })();
 
+function setFull(on){
+  const mb=$(".mapbox"); mb.classList.toggle("full",on);
+  $("#fullBtn").innerHTML=`<span class="ic">${on?"✕":"⛶"}</span><span class="tx">${t(on?"fullOff":"fullOn")}</span>`;
+  document.body.style.overflow=on?"hidden":""; setTimeout(()=>map.invalidateSize(),60);
+}
+/* ======================= past analyses ======================= */
+async function openJobs(){
+  $("#jobsModal").classList.add("on"); $("#jobsBody").innerHTML=`<div class="muted">${t("loading")}</div>`;
+  const r=await NFAuth.api("/api/jobs"); const L=r.ok?await r.json():[];
+  $("#jobsBody").innerHTML=L.length?`<div class="jobs-list">${L.map(j=>`<button data-id="${j.id}"><span><b>${(j.provinces||[]).map(PNAME).slice(0,4).join(", ")}${(j.provinces||[]).length>4?` +${j.provinces.length-4}`:""}</b><br><small>${j.years[0]}–${j.years[1]} · ${j.mode==="monthly"?t("mMonthly"):t("mSeason")} · ${(j.periods||[]).length} ${t("jPeriods")}</small></span><small style="text-align:right">${j.created||""}<br>${j.owner_name||""}</small></button>`).join("")}</div>`:note("info",t("jNone"));
+  $$("#jobsBody button").forEach(b=>b.onclick=()=>{ $("#jobsModal").classList.remove("on"); openJob(b.dataset.id); });
+}
+function openJob(id,tab,tag){
+  S.files=[]; S.jobDone=false; go("run"); $("#runTitle").textContent=t("jOpening"); $("#log").textContent="";
+  V.sess=null; V.res=null; V.field=null; if(tag) V.tag=tag;
+  const done=()=>{ if(tab){ $$("#tabs > button").forEach(x=>x.classList.toggle("on",x.dataset.t===tab)); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t-"+tab)); if(tab==="verify") loadSession(); } };
+  POLL_AFTER=done; poll(id);
+}
+let POLL_AFTER=null;
 /* ======================= verification ======================= */
 const V={sess:null,tag:null,who:"",i:0,field:null,fieldLayer:null,saved:null,res:null};
 function vPeriods(){ return S.res?S.res.layers.filter(l=>!l.skipped).map(l=>l.id):[]; }
@@ -935,15 +1083,25 @@ function renderVerify(){
   const P=vPeriods(); if(!P.length){ $("#t-verify").innerHTML=`<div class="empty"><div class="big">🧭</div>${t("emptyT")}</div>`; return; }
   V.tag=V.tag&&P.includes(V.tag)?V.tag:(S.period||P[P.length-1]);
   const wf=t("wf").map((w,i)=>`<div><i>${i+1}</i><b>${w[0]}</b>${w[1]}</div>`).join("");
-  const n=V.sess?V.sess.points.length:0, done=V.sess&&V.who&&V.sess.labels[V.who]?Object.keys(V.sess.labels[V.who]).length:0;
+  const n=V.sess?V.sess.points.length:0, done=V.sess?Object.keys(V.sess.labels||{}).length:0, finished=n&&done>=n;
+  const isAdmin=V.me&&V.me.role==="admin", prog=(V.sess&&V.sess.progress)||[];
+  const others=prog.filter(p=>!p.me), canRes=finished||(isAdmin&&prog.length);
+  const link=`${location.origin}/?job=${S.job}&tab=verify&tag=${V.tag}`;
   $("#t-verify").innerHTML=`<div class="wf">${wf}</div><div class="vgrid">
    <div class="vcard"><h3>${t("vA")}</h3><div class="muted" style="font-size:12.5px">${t("vAd")}</div>
+     <ol class="steps3">${t("vHow").map(x=>`<li>${x}</li>`).join("")}</ol>
      <div class="row"><div><span class="lbl">${t("vPeriod")}</span><select id="vTag">${P.map(p=>`<option ${p===V.tag?"selected":""} value="${p}">${p.replace("_"," ")}</option>`).join("")}</select></div>
-       <div><span class="lbl">${t("vN")}</span><input id="vN" type="number" value="50" min="10" max="500"></div></div>
-     <span class="lbl">${t("vName")}</span><input id="vWho" type="text" placeholder="${t("vNamePh")}" value="${V.who}">
-     <div style="margin:10px 0 4px" class="muted">${n?t("vProg")(done,n):t("vNone")}</div>
-     ${n?`<div class="lbar"><i style="width:${n?done/n*100:0}%"></i></div>`:""}
-     <div style="display:flex;gap:8px"><button class="btn pri" id="vStart">${n?t("vCont"):t("vCreate")}</button>${n?`<button class="btn" id="vCalc">${t("vRes")}</button>`:""}</div>
+       <div><span class="lbl">${t("vN")}</span><input id="vN" type="number" value="${n?V.sess.points.length/2:50}" min="10" max="500" ${n?"disabled":""}></div></div>
+     <div class="idbox">👤 <span>${t("vYou")} <b>${(V.me&&(V.me.full_name||V.me.email))||"-"}</b></span></div>
+     ${n?`<div class="muted" style="font-size:12.5px;margin-top:6px">${t("vWho")} (${t("vBlindNote")})</div>
+       <div class="who-list">${prog.map(p=>`<div><span style="min-width:130px">${p.me?"👤 ":""}${p.name}${p.me?` (${t("vMe")})`:""}</span><div class="lbar"><i style="width:${p.done/p.total*100}%"></i></div><span>${p.done}/${p.total}${p.done>=p.total?" ✅":""}</span></div>`).join("")||`<div class="muted">${t("vNoOne")}</div>`}</div>`
+       :`<div class="muted" style="margin:10px 0 4px">${t("vNone")}</div>`}
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri" id="vStart">${!n?t("vCreate"):finished?t("vReview"):done?t("vCont"):t("vBegin")}</button>
+       ${n?`<button class="btn" id="vShare">🔗 ${t("vShare")}</button>`:""}
+       ${n?`<button class="btn" id="vCalc" ${canRes?"":"disabled title='"+t("vLocked")+"'"}>${canRes?"📊 ":"🔒 "}${t("vRes")}</button>`:""}</div>
+     ${n&&!canRes?`<div class="muted" style="font-size:12px;margin-top:6px">🔒 ${t("vLocked")}</div>`:""}
+     ${n&&prog.length<2?note("info",t("vNeed2")):""}
+     <input id="vLink" value="${link}" hidden>
      <div id="vMsg"></div><div id="vRes"></div></div>
    <div class="vcard"><h3>${t("vB")}</h3>
      <div style="font-weight:600;margin:6px 0 2px">${t("vDb")}</div><div id="dbRes"></div>
@@ -954,7 +1112,7 @@ function renderVerify(){
      <div class="drop" id="fDrop"><div class="big">📍</div><b>${t("vDrop")}</b></div><input type="file" id="fFile" accept=".csv,.geojson,.json" hidden>
      <div id="fRes"></div></div></div>`;
   $("#vTag").onchange=e=>{V.tag=e.target.value; loadSession();};
-  $("#vWho").oninput=e=>{V.who=e.target.value.trim(); try{localStorage.setItem("nf_who",V.who)}catch(_){}};
+  if($("#vShare")) $("#vShare").onclick=async()=>{ const u=$("#vLink").value; try{ await navigator.clipboard.writeText(u); $("#vMsg").innerHTML=note("ok",t("vCopied")+`<br><code style="font-size:11px;word-break:break-all">${u}</code>`);}catch(e){ $("#vMsg").innerHTML=note("info",`<code style="word-break:break-all">${u}</code>`);} };
   $("#vStart").onclick=startLabeling;
   if($("#vCalc")) $("#vCalc").onclick=calcResults;
   $("#fDrop").onclick=()=>$("#fFile").click();
@@ -970,24 +1128,24 @@ async function loadSession(){
   renderVerify();
 }
 async function startLabeling(){
-  V.who=$("#vWho").value.trim(); if(!V.who){ $("#vMsg").innerHTML=note("warn",t("vNeedName")); return; }
   if(!V.sess){ const r=await NFAuth.api(`/api/jobs/${S.job}/interp?tag=${V.tag}&n_per=${+$("#vN").value||50}`,{method:"POST"});
     if(!r.ok){ $("#vMsg").innerHTML=note("bad",(await r.json()).detail); return; } V.sess=await r.json(); }
-  const mine=V.sess.labels[V.who]||{}; V.i=Math.max(0,V.sess.points.findIndex(p=>!mine[p.pid])); if(V.i<0) V.i=0;
+  const mine=V.sess.labels; V.i=Math.max(0,V.sess.points.findIndex(p=>!mine[p.pid])); if(V.i<0) V.i=0;
   // blind mode: hide all analysis layers, show post-fire false colour on satellite basemap
   V.saved={...ON}; Object.keys(ON).forEach(k=>ON[k]=false); ON.post=true; ON.prov=true; S.blind=true;
   if(S.period!==V.tag){ S.period=V.tag; } buildLayerPanel(); showPeriod();
-  $$("#layers .basem button")[1].click(); $("#labbar").classList.add("on"); $(".mapbox").scrollIntoView({behavior:"smooth",block:"start"});
+  $$("#layers .basem button")[1].click(); $("#labbar").classList.add("on"); document.body.classList.add("labeling");
+  V.wasFull=$(".mapbox").classList.contains("full"); setFull(true); $("#layers").classList.add("collapsed"); lyrToggleText();
   gotoPoint(); document.addEventListener("keydown",labKeys); document.addEventListener("keyup",labKeysUp);
 }
 let labMarker=null;
 function gotoPoint(){
-  const P=V.sess.points, p=P[V.i], mine=V.sess.labels[V.who]||{}, cur=mine[p.pid]&&mine[p.pid].label, L2=t("lab");
+  const P=V.sess.points, p=P[V.i], mine=V.sess.labels, cur=mine[p.pid]&&mine[p.pid].label, L2=t("lab");
   const done=Object.keys(mine).length;
   if(labMarker) map.removeLayer(labMarker);
   labMarker=L.layerGroup([L.circle([p.lat,p.lon],{radius:30,color:"#00e5ff",weight:2.5,fill:false}),L.circle([p.lat,p.lon],{radius:120,color:"#00e5ff",weight:1,dashArray:"4 4",fill:false})]).addTo(map);
   map.setView([p.lat,p.lon],16,{animate:true});
-  $("#labbar").innerHTML=`<div class="h"><b>${L2.title} · ${V.tag.replace("_"," ")} · ${V.who}</b><span>${L2.of(V.i+1,P.length)}</span></div>
+  $("#labbar").innerHTML=`<div class="h"><b>${L2.title} · ${V.tag.replace("_"," ")} · ${(V.me&&(V.me.full_name||V.me.email))||""}</b><span>${L2.of(V.i+1,P.length)}</span></div>
    <div class="lbar"><i style="width:${done/P.length*100}%"></i></div>
    <div class="bt"><button class="b1 ${cur==="burned"?"sel":""}" data-l="burned">🔥 ${L2.b}<kbd>B</kbd></button><button class="b0 ${cur==="unburned"?"sel":""}" data-l="unburned">🌿 ${L2.u}<kbd>U</kbd></button><button class="b2 ${cur==="unsure"?"sel":""}" data-l="unsure">❓ ${L2.s}<kbd>S</kbd></button></div>
    <div class="nav"><button id="lPrev">${L2.prev}</button><button id="lNext">${L2.next}</button><button id="lPre">${L2.pre} <kbd>P</kbd></button><span style="flex:1">${L2.help}</span><button id="lExit">${L2.exit} <kbd>Esc</kbd></button></div>`;
@@ -998,10 +1156,10 @@ function gotoPoint(){
 function preView(on){ ON.pre=on; ON.post=!on; showPeriod(); }
 async function setLabel(l){
   const p=V.sess.points[V.i];
-  const r=await NFAuth.api(`/api/jobs/${S.job}/interp/label`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tag:V.tag,interpreter:V.who,pid:p.pid,label:l})});
-  if(!r.ok) return; (V.sess.labels[V.who]=V.sess.labels[V.who]||{})[p.pid]={label:l};
-  const mine=V.sess.labels[V.who], nxt=V.sess.points.findIndex((q,k)=>k>V.i&&!mine[q.pid]), any=V.sess.points.findIndex(q=>!mine[q.pid]);
-  if(any<0){ $("#labbar .h span").textContent=t("lab").done; exitLabeling(); calcResults(); return; }
+  const r=await NFAuth.api(`/api/jobs/${S.job}/interp/label`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tag:V.tag,pid:p.pid,label:l})});
+  if(!r.ok) return; V.sess.labels[p.pid]={label:l};
+  const mine=V.sess.labels, nxt=V.sess.points.findIndex((q,k)=>k>V.i&&!mine[q.pid]), any=V.sess.points.findIndex(q=>!mine[q.pid]);
+  if(any<0){ $("#labbar .h span").textContent=t("lab").done; exitLabeling(); await loadSession(); calcResults(); return; }
   V.i=nxt>=0?nxt:any; gotoPoint();
 }
 function labKeys(e){ if(e.target.tagName==="INPUT") return; const k=e.key.toLowerCase();
@@ -1011,10 +1169,12 @@ function labKeys(e){ if(e.target.tagName==="INPUT") return; const k=e.key.toLowe
 function labKeysUp(e){ if(e.key.toLowerCase()==="p") preView(false); }
 function exitLabeling(){
   document.removeEventListener("keydown",labKeys); document.removeEventListener("keyup",labKeysUp);
-  $("#labbar").classList.remove("on"); if(labMarker){map.removeLayer(labMarker);labMarker=null;}
-  S.blind=false; if(V.saved) Object.assign(ON,V.saved); buildLayerPanel(); showPeriod(); renderVerify();
+  $("#labbar").classList.remove("on"); document.body.classList.remove("labeling"); if(labMarker){map.removeLayer(labMarker);labMarker=null;}
+  if(!V.wasFull) setFull(false);
+  S.blind=false; if(V.saved) Object.assign(ON,V.saved); buildLayerPanel(); showPeriod(); loadSession();
 }
-async function calcResults(){ const r=await NFAuth.api(`/api/jobs/${S.job}/interp/results?tag=${V.tag}`); V.res=await r.json();
+async function calcResults(){ const r=await NFAuth.api(`/api/jobs/${S.job}/interp/results?tag=${V.tag}`);
+  if(!r.ok){ $("#vMsg").innerHTML=note("warn",t("vLocked")); return; } V.res=await r.json();
   const j=await (await NFAuth.api(`/api/jobs/${S.job}`)).json(); S.res.files=j.result.files||S.res.files; renderVerify(); renderFilesTab(); }
 function showResults(){
   const R=V.res; if(!R||!R.interpreters) return; let h="";
@@ -1023,7 +1183,12 @@ function showResults(){
     h+=`<div class="acc-card" style="margin-top:12px"><h4><span>${t("rI")(w)} · n=${a.n}</span><span class="pill" style="background:${kColor(a.kappa)[1]};color:${kColor(a.kappa)[0]}">κ ${a.kappa.toFixed(2)} · F1 ${a.f1_burned.toFixed(2)}</span></h4>
       <div class="est"><div>${t("rMap")}<b>${ua(o.mapped_burned_ha)}</b></div><div>${t("rEst")}<b>${ua(o.estimated_burned_ha)}</b></div><div>${t("rCi")}<b>${ua(o.ci95_ha)}</b></div></div>
       <div style="font-size:13px">${t("rW")}: <b>${pct(o.overall_accuracy)}</b> · ${t("prod")}: <b>${pct(o.producer_acc_burned)}</b> · ${t("user")}: <b>${pct(o.user_acc_burned)}</b></div></div>`; }
-  if(R.agreement&&R.agreement.n) h+=note(R.agreement.kappa>.6?"ok":"warn",t("rAgree")(R.agreement.pair[0],R.agreement.pair[1],R.agreement.kappa.toFixed(2),pct(R.agreement.agreement)));
+  (R.pairs||[]).forEach(a=>{ if(a.n) h+=note(a.kappa>.6?"ok":"warn",t("rAgree")(a.pair[0],a.pair[1],a.kappa.toFixed(2),pct(a.agreement))); });
+  const C=R.consensus; if(C&&C.simple&&C.simple.n){ const o=C.olofsson||{}, a=C.simple;
+    h=`<div class="acc-card" style="margin-top:12px;border:2px solid #c2410c"><h4><span>⭐ ${t("rCons")(C.n_interpreters)} · n=${a.n}</span><span class="pill" style="background:${kColor(a.kappa)[1]};color:${kColor(a.kappa)[0]}">κ ${a.kappa.toFixed(2)} · F1 ${a.f1_burned.toFixed(2)}</span></h4>
+      <div class="est"><div>${t("rMap")}<b>${ua(o.mapped_burned_ha)}</b></div><div>${t("rEst")}<b>${ua(o.estimated_burned_ha)}</b></div><div>${t("rCi")}<b>${ua(o.ci95_ha)}</b></div></div>
+      <div style="font-size:13px">${t("rW")}: <b>${pct(o.overall_accuracy)}</b> · ${t("prod")}: <b>${pct(o.producer_acc_burned)}</b> · ${t("user")}: <b>${pct(o.user_acc_burned)}</b></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">${t("rConsNote")(C.n_disagree)}</div></div>`+h; }
   h+=`<div class="muted" style="font-size:12px;margin-top:8px">${t("rNote")}</div>`;
   $("#vRes").innerHTML=h;
 }
@@ -1071,8 +1236,14 @@ function plotPopup(p){
   return `<div class="fpop"><span class="st" style="background:${stColor[s]}22;color:${stColor[s]}">${x}</span> · ${String(p.observed_at||"").replace("T"," ").slice(0,16)}
    ${p.severity?`<br>${t("pSev")}: <b>${t("sv")[p.severity]||p.severity}</b>`:""}${p.fire_type?` · ${t("ft")[p.fire_type]||p.fire_type}`:""}${p.area_rai?` · ${p.area_rai} ${t("uRai")}`:""}
    <br>${t("pBy")}: ${p.officer||"-"}${p.agency?` (${p.agency})`:""} · <span class="muted">${(t("pSrc")[p.source]||p.source||"")}${p.gps_accuracy_m?` ±${p.gps_accuracy_m} m`:""}</span>
-   ${p.note?`<br><i>${p.note}</i>`:""}<div class="phs">${ph}</div></div>`;
+   ${p.note?`<br><i>${p.note}</i>`:""}<div class="phs">${ph}</div>
+   ${canEditPlot(p)?`<div class="pact"><button onclick="editPlot('${p.id}')">✏️ ${t("pEdit")}</button><button class="del" onclick="delPlot('${p.id}')">🗑 ${t("pDel")}</button></div>`:`<div class="muted" style="font-size:11px;margin-top:6px">${t("pOnlyOwner")}</div>`}</div>`;
 }
+function canEditPlot(p){ const me=V.me||{}; return me.local||me.role==="admin"||(me.id&&p.user_id===me.id); }
+window.editPlot=id=>{ map.closePopup(); $("#pinFrame").src=`/field?embed=1&edit=${encodeURIComponent(id)}`; $("#pinModal").classList.add("on"); };
+window.delPlot=async id=>{ if(!confirm(t("pDelQ"))) return;
+  const {error}=await NFAuth.sb.from("field_plots").update({deleted_at:new Date().toISOString()}).eq("id",id);
+  if(error){ alert(error.message); return; } map.closePopup(); loadPlots(); if(V.tag&&S.job) autoField(); };
 window.bigImg=src=>{ $("#imgBig").src=src; $("#imgModal").classList.add("on"); };
 $("#imgModal").onclick=()=>$("#imgModal").classList.remove("on");
 const _showPeriod=showPeriod;
@@ -1105,25 +1276,89 @@ function renderDb(){
 
 /* ======================= users (admin) ======================= */
 async function openUsers(){
+  if(!V.me||V.me.role!=="admin"){ $("#usersBtn").hidden=true; return; }   // UI guard; the database also refuses non-admins
   const sb=NFAuth.sb; const {data}=await sb.from("profiles").select("*").order("created_at",{ascending:false});
   const ro=t("roleOpt");
   $("#usersBody").innerHTML=`<table><tr><th class="l">${t("uName")}</th><th class="l">${t("uMail")}</th><th class="l">${t("uAg")}</th><th class="l">${t("uRole")}</th><th>${t("uOk")}</th><th>${t("uSince")}</th></tr>${
-    (data||[]).map(u=>`<tr data-u="${u.id}"><td class="l">${u.full_name||"-"}</td><td class="l">${u.email||""}</td><td class="l">${u.agency||""}</td>
-      <td class="l"><select class="uR">${Object.keys(ro).map(r=>`<option value="${r}" ${u.role===r?"selected":""}>${ro[r]}</option>`).join("")}</select></td>
-      <td><input type="checkbox" class="uA" ${u.approved?"checked":""}></td><td>${String(u.created_at).slice(0,10)}</td></tr>`).join("")}</table>`;
+    (data||[]).map(u=>{ const self=u.id===V.me.id; return `<tr data-u="${u.id}" data-r="${u.role}" data-a="${u.approved}"><td class="l">${u.full_name||"-"}</td><td class="l">${u.email||""}</td><td class="l">${u.agency||""}</td>
+      <td class="l"><select class="uR" ${self?`disabled title="${t("uSelf")}"`:""}>${Object.keys(ro).map(r=>`<option value="${r}" ${u.role===r?"selected":""}>${ro[r]}</option>`).join("")}</select></td>
+      <td><input type="checkbox" class="uA" ${u.approved?"checked":""} ${self?"disabled":""}></td><td>${String(u.created_at).slice(0,10)}</td></tr>`;}).join("")}</table>
+    <div class="muted" style="font-size:12px;margin-top:8px">${t("uSelf")}</div>`;
   $$("#usersBody tr[data-u]").forEach(tr=>{ const save=async()=>{ const {error}=await sb.rpc("admin_set_user",{uid:tr.dataset.u,new_role:tr.querySelector(".uR").value,new_approved:tr.querySelector(".uA").checked});
-      tr.style.background=error?"#fee2e2":"#ecfdf3"; setTimeout(()=>tr.style.background="",900); };
+      if(error){ tr.querySelector(".uR").value=tr.dataset.r; tr.querySelector(".uA").checked=tr.dataset.a==="true"; tr.style.background="#fee2e2"; alert(t("uDenied")+"\n"+error.message); }
+      else { tr.dataset.r=tr.querySelector(".uR").value; tr.dataset.a=String(tr.querySelector(".uA").checked); tr.style.background="#ecfdf3"; }
+      setTimeout(()=>tr.style.background="",900); };
     tr.querySelector(".uR").onchange=save; tr.querySelector(".uA").onchange=save; });
   $("#usersModal").classList.add("on");
 }
 $("#usersBtn").onclick=openUsers; $("#usersClose").onclick=()=>$("#usersModal").classList.remove("on");
 
+
+/* ======================= area table by level ======================= */
+const TB={level:"province",q:"",all:false};
+function levelRows(level){ if(level==="province") return S.res.area.map(r=>({...r,unit_area_ha:(S.res.province_area_ha||{})[r.province]}));
+  return ((S.res.area_units||{})[level])||[]; }
+function renderTable(cur,useAuto){
+  const R=S.res, lv=["province",...Object.keys(R.admin_levels||{})];
+  if(!lv.includes(TB.level)) TB.level="province";
+  const uName=t(S.unit==="km2"?"uKm2":S.unit==="ha"?"uHa":"uRai");
+  const keys=TB.level==="province"?["province"]:TB.level==="district"?["province","district"]:["province","district","subdistrict"];
+  const kName={province:t("thProv"),district:t("thDist"),subdistrict:t("thSub")};
+  const val=r=>useAuto?(r.ha_burned_auto||0):burned(r);
+  let rows=levelRows(TB.level).filter(r=>r.year+"_"+r.period===cur);
+  const q=TB.q.trim().toLowerCase();
+  if(q) rows=rows.filter(r=>keys.some(k=>String(k==="province"?PNAME(r[k])+" "+r[k]:r[k]).toLowerCase().includes(q)));
+  rows.sort((a,b)=>val(b)-val(a));
+  const head=[...keys.map(k=>kName[k]),...t("cls"),t("thBurn"),t("thAuto"),t("thPct")];
+  const line=r=>[...keys.map(k=>k==="province"?PNAME(r[k]):r[k]),...["ER_high","ER_low","Unburned","Low","ModLow","ModHigh","High"].map(c=>uv(r["ha_"+c])),uv(burned(r)),uv(r.ha_burned_auto||0),r.unit_area_ha?(val(r)/r.unit_area_ha*100).toFixed(1):""];
+  const body=rows.map(line), N=TB.all?body.length:Math.min(body.length,300), nk=keys.length;
+  const src=R.admin_levels&&R.admin_levels[TB.level]?`${t("admSrc")} ${R.admin_levels[TB.level].source}`:"";
+  $("#t-table").innerHTML=`<div class="tools"><div class="lvl"><div class="seg" id="lvSeg">${lv.map(l=>`<button data-l="${l}" class="${l===TB.level?"on":""}">${t(l==="province"?"lvProv":l==="district"?"lvDist":"lvSub")}</button>`).join("")}</div>
+      <input type="search" id="tbQ" placeholder="${t("search")}" value="${TB.q.replace(/"/g,"&quot;")}"><span class="muted">${cur.replace("_"," ")} · ${uName}</span></div>
+      <button class="btn" id="expCsv">${t("exportCsv")}</button></div>
+    <div style="overflow:auto"><table><tr>${head.map((h,i)=>`<th class="${i<nk?"l":""}">${h}</th>`).join("")}</tr>${body.slice(0,N).map(r=>`<tr>${r.map((v,i)=>`<td class="${i<nk?"l":""}">${i>=nk&&i<head.length-1?(+v).toLocaleString():v}</td>`).join("")}</tr>`).join("")}</table></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">${body.length>N?t("showing")(N,body.length)+" · ":""}${t("tabNote")}${src?"<br>"+src:""}</div>`;
+  $$("#lvSeg button").forEach(b=>b.onclick=()=>{TB.level=b.dataset.l; renderTable(cur,useAuto);});
+  $("#tbQ").oninput=e=>{TB.q=e.target.value; const pos=e.target.selectionStart; renderTable(cur,useAuto); const i=$("#tbQ"); i.focus(); i.setSelectionRange(pos,pos);};
+  $("#expCsv").onclick=()=>{ const csv="\ufeff"+[head.map((h,i)=>h+(i<nk||h===t("thPct")?"":` (${uName})`)),...body].map(r=>r.map(v=>`"${v}"`).join(",")).join("\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`northfire_${TB.level}_${cur}_${S.unit}.csv`; a.click(); };
+}
+/* ======================= district / sub-district choropleth ======================= */
+const CH={level:"",gj:{},layer:null};
+const CH_COL=["#fff7ec","#fdd49e","#fc8d59","#d7301f","#7f0000"], CH_BR=[1,5,15,30];
+const chColor=p=>p==null?"#00000000":CH_COL[CH_BR.findIndex(b=>p<b)<0?4:CH_BR.findIndex(b=>p<b)];
+async function showChoro(){
+  if(CH.layer){ map.removeLayer(CH.layer); CH.layer=null; }
+  const lvl=CH.level; if(!lvl||!S.res||!S.res.admin_levels||!S.res.admin_levels[lvl]||S.blind) return;
+  if(!CH.gj[lvl]) CH.gj[lvl]=await (await fetch(`/api/jobs/${S.job}/files/${S.res.admin_levels[lvl].file}`)).json();
+  const m=S.res.metrics.find(x=>x.year+"_"+x.period===S.period), useAuto=m&&m.th_auto!==m.th_fixed;
+  const k=r=>lvl==="district"?r.province+"|"+r.district:r.province+"|"+r.district+"|"+r.subdistrict;
+  const idx={}; levelRows(lvl).filter(r=>r.year+"_"+r.period===S.period).forEach(r=>idx[k(r)]=r);
+  CH.layer=L.geoJSON(CH.gj[lvl],{style:f=>{const r=idx[k(f.properties)], p=r&&r.unit_area_ha?((useAuto?r.ha_burned_auto:burned(r))/r.unit_area_ha*100):null;
+      return {color:"#5b4636",weight:.6,fillColor:chColor(p),fillOpacity:.75};},
+    onEachFeature:(f,l)=>{const r=idx[k(f.properties)]; if(!r) return; const b=useAuto?r.ha_burned_auto:burned(r);
+      l.bindTooltip(`<b>${lvl==="district"?r.district:r.subdistrict}</b>${lvl==="subdistrict"?" · "+r.district:""} · ${PNAME(r.province)}<br>${ua(b)} · ${r.unit_area_ha?(b/r.unit_area_ha*100).toFixed(1):"–"}%`,{sticky:true});}}).addTo(map);
+  if(provLayer&&ON.prov) provLayer.bringToFront();
+}
+
 /* ======================= init ======================= */
+function renderWho(){ const p=NFAuth.profile; if(!p||p.local) return;
+  $("#who").hidden=false; $("#who").innerHTML=`<b title="${p.email||""}">${p.full_name||p.email||""}</b><small>${t("roleName")[p.role]||p.role}</small>`; }
+function setHdr(){ document.documentElement.style.setProperty("--hdr",$("#hdr").offsetHeight+"px"); setTimeout(()=>map.invalidateSize(),50); }
+window.addEventListener("resize",setHdr); setHdr();
+function lyrToggleText(){ $("#lyrToggle").textContent=($("#layers").classList.contains("collapsed")?"▸ ":"▾ ")+t("layersT"); }
+$("#lyrToggle").onclick=()=>{ $("#layers").classList.toggle("collapsed"); lyrToggleText(); };
+if(window.innerWidth<=720) $("#layers").classList.add("collapsed");
+$("#jobsBtn").onclick=openJobs;
+$("#outBtn").onclick=async()=>{ await NFAuth.signOut(); location.reload(); };
 NFAuth.init({roles:["researcher","admin"]}).then(({profile})=>{
-  NFAuth.chip($("#userChip"));
-  if(profile.role==="admin"&&!profile.local) $("#usersBtn").hidden=false;
+  if(!profile.local){ $("#outBtn").hidden=false; renderWho(); }
+  $("#usersBtn").hidden=!(profile.role==="admin"&&!profile.local);
+  setHdr();
   if(!V.who) V.who=profile.full_name||"";
-  fetch("/api/meta").then(r=>r.json()).then(m=>{META=m; fillYears(); applyLang(); loadProvinces(); loadPlots();});
+  V.me=profile; 
+  fetch("/api/meta").then(r=>r.json()).then(m=>{META=m; fillYears(); applyLang(); loadProvinces(); loadPlots();
+    const q=new URLSearchParams(location.search); if(q.get("job")&&/^[0-9a-f]{32}$/.test(q.get("job"))) openJob(q.get("job"),q.get("tab"),q.get("tag")); });
 });
 </script>
 </body>
