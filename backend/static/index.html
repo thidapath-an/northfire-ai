@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NorthFire-AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/auth.js"></script>
+<style>
+:root{
+  --bg:#f3efe8; --panel:#fffdfa; --ink:#201a16; --muted:#6e635a; --line:#e6ded2; --soft:#faf5ee;
+  --ember:#c2410c; --ember2:#ea580c; --amber:#f59e0b; --night:#2a221d; --ok:#15803d; --okbg:#ecfdf3;
+  --warn:#b45309; --warnbg:#fff7e6; --bad:#b91c1c; --badbg:#fef2f2; --info:#1d4ed8; --infobg:#eef4ff;
+  --r:16px; --sh:0 1px 2px #0000000d,0 4px 16px #0000000a;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+button{font:inherit}
+a{color:var(--ember)}
+/* header */
+header{display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--night);color:#fff}
+.logo{width:36px;height:36px;border-radius:10px;background:radial-gradient(circle at 30% 30%,#fbbf24,#ea580c 55%,#9a3412);display:grid;place-items:center;font-weight:700;letter-spacing:.5px}
+header h1{font-size:18px;margin:0;font-weight:700}
+header .sub{color:#cfc5bb;font-size:12.5px}
+header .sp{flex:1}
+.lang{display:flex;background:#ffffff14;border-radius:999px;padding:3px}
+.lang button{border:0;background:none;color:#e8dfd6;padding:5px 12px;border-radius:999px;cursor:pointer;font-weight:600;font-size:12.5px}
+.lang button.on{background:#fff;color:var(--night)}
+/* layout */
+.wrap{display:grid;grid-template-columns:400px 1fr;gap:16px;padding:16px;align-items:start}
+aside{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);min-height:0;position:sticky;top:16px;height:calc(100vh - 32px)}
+/* stepper */
+.stepper{display:flex;padding:14px 16px 10px;gap:4px;border-bottom:1px solid var(--line)}
+.stp{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;position:relative;font-size:11.5px;color:var(--muted);text-align:center}
+.stp:not(:last-child)::after{content:"";position:absolute;top:14px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:var(--line)}
+.stp.done:not(:last-child)::after{background:var(--ember2)}
+.stp i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:#fff;border:2px solid var(--line);z-index:1}
+.stp.on i{background:var(--ember);border-color:var(--ember);color:#fff}
+.stp.done i{background:#fff1e6;border-color:var(--ember2);color:var(--ember)}
+.stp.on{color:var(--ink);font-weight:600}
+.body{flex:1;overflow:auto;padding:16px 18px}
+.step{display:none}.step.on{display:block;animation:f .25s}
+@keyframes f{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.step h2{margin:0 0 2px;font-size:17px}
+.step .lead{color:var(--muted);margin:0 0 14px;font-size:13px}
+.lbl{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 6px;font-weight:500}
+input[type=number],input[type=text],select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+input:focus,select:focus{outline:2px solid #fdba74;border-color:#fdba74}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;user-select:none;background:#fff;font-size:13px;transition:.15s}
+.chip:hover{border-color:#fdba74}
+.chip.on{background:var(--ember);border-color:var(--ember);color:#fff}
+.links{font-size:12.5px;margin-top:8px;display:flex;gap:12px}
+.links a{cursor:pointer;text-decoration:none;font-weight:500}
+.opt{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;background:#fff;margin-bottom:8px;transition:.15s;display:flex;gap:12px}
+.opt:hover{border-color:#fdba74}
+.opt.on{border-color:var(--ember);background:#fff8f2}
+.opt .r{width:18px;height:18px;border-radius:50%;border:2px solid #cbbfb2;flex:none;margin-top:2px}
+.opt.on .r{border:5px solid var(--ember)}
+.opt b{display:block}
+.opt small{color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--okbg);color:var(--ok);margin-left:6px;vertical-align:1px}
+.note{border-radius:12px;padding:10px 12px;font-size:12.8px;margin-top:10px;display:flex;gap:8px}
+.note.info{background:var(--infobg);color:#1e3a8a}.note.warn{background:var(--warnbg);color:#7c2d12}.note.ok{background:var(--okbg);color:#14532d}.note.bad{background:var(--badbg);color:#7f1d1d}
+.note>span:first-child{flex:none}
+.sensors{display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:6px;font-size:11.5px;font-weight:600}
+.sensors div{display:grid;place-items:center;color:#fff}
+.drop{border:2px dashed #dccbb9;border-radius:14px;padding:22px 14px;text-align:center;color:var(--muted);cursor:pointer;background:var(--soft);transition:.15s}
+.drop:hover,.drop.over{border-color:var(--ember2);background:#fff4ea}
+.drop .big{font-size:26px}
+.fcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;font-size:12.8px}
+.fcard .h{display:flex;justify-content:space-between;font-weight:600;gap:8px}
+.fcard .h span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcard .x{cursor:pointer;color:var(--muted)}
+.guide{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:12.8px;margin-bottom:12px}
+.guide ol{margin:6px 0 0;padding-left:20px}
+.sw{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sw:last-child{border-bottom:0}
+.sw small{display:block;color:var(--muted);font-size:12px}
+.toggle{position:relative;width:40px;height:22px;flex:none;margin-top:2px}
+.toggle input{opacity:0;width:0;height:0}
+.toggle span{position:absolute;inset:0;background:#d6cbbf;border-radius:99px;cursor:pointer;transition:.2s}
+.toggle span::before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.toggle input:checked+span{background:var(--ember)}
+.toggle input:checked+span::before{transform:translateX(18px)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;padding:8px 6px;cursor:pointer}
+.seg button.on{background:var(--ember);color:#fff;font-weight:600}
+details{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+details summary{cursor:pointer;font-weight:600;font-size:13px}
+.review{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.review div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.review div:last-child{border-bottom:0}
+.review span:first-child{color:var(--muted)}
+.review span:last-child{font-weight:600;text-align:right}
+.foot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 16px;cursor:pointer;font-weight:600}
+.btn.pri{flex:1;border:0;background:linear-gradient(120deg,var(--ember2),var(--ember));color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* progress view */
+.stages{list-style:none;margin:10px 0;padding:0}
+.stages li{display:flex;gap:10px;align-items:center;padding:7px 0;color:var(--muted)}
+.stages li i{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none;font-style:normal;display:grid;place-items:center;font-size:11px}
+.stages li.done{color:var(--ink)}.stages li.done i{background:var(--ok);border-color:var(--ok);color:#fff}
+.stages li.on{color:var(--ink);font-weight:600}.stages li.on i{border-color:var(--ember);border-top-color:transparent;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar{height:10px;background:#eee5d9;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--ember));transition:width .5s}
+pre.log{background:#1d1815;color:#f1e6da;border-radius:10px;padding:10px 12px;font:12px/1.55 "IBM Plex Mono",monospace;max-height:220px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
+/* main */
+main{display:flex;flex-direction:column;min-width:0}
+.mapbox{height:var(--mapH,72vh);min-height:380px}
+.mapbox.full{position:fixed;inset:0;z-index:3000;height:auto;border-radius:0}
+.mapbtn.pin{top:126px}.mapbtn.on{background:var(--ember);color:#fff;border-color:var(--ember)}
+.leaflet-container.pinning{cursor:crosshair!important}
+.modal{position:fixed;inset:0;background:#0008;z-index:4000;display:none;align-items:center;justify-content:center}
+.modal.on{display:flex}
+.modal>div{background:var(--panel);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px #0006;display:flex;flex-direction:column}
+.modal .mh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700}
+.modal .mh button{border:0;background:none;font-size:20px;cursor:pointer}
+.fpop img{width:72px;height:72px;object-fit:cover;border-radius:8px;margin:4px 4px 0 0;cursor:zoom-in}
+.fpop .st{display:inline-block;padding:1px 8px;border-radius:99px;font-weight:700;font-size:11.5px}
+.hbtn{border:0;background:#ffffff1f;color:#fff;border-radius:10px;padding:7px 12px;font-weight:600;cursor:pointer;margin-right:10px}
+.split{height:16px;cursor:row-resize;display:grid;place-items:center;user-select:none}
+.split::before{content:"";width:56px;height:5px;border-radius:9px;background:#d9cbbb}
+.split:hover::before{background:var(--ember2)}
+.mapbtn{position:absolute;z-index:600;left:12px;top:86px;width:34px;height:34px;border-radius:8px;border:1px solid #0003;background:#fff;cursor:pointer;font-size:16px;box-shadow:var(--sh)}
+.mapbox{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);box-shadow:var(--sh)}
+#map{position:absolute;inset:0}
+.mp{position:absolute;z-index:500;background:#fffdfae8;backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);font-size:12.5px}
+#layers{top:12px;right:12px;width:270px;max-height:calc(100% - 24px);overflow:auto;padding:10px 12px}
+#layers h4{margin:0 0 6px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center}
+#layers .basem{display:flex;gap:4px;margin-bottom:8px}
+#layers .basem button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px;cursor:pointer;font-size:12px}
+#layers .basem button.on{background:var(--night);color:#fff;border-color:var(--night)}
+.grp{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:10px 0 2px}
+.lyr{padding:5px 0;border-bottom:1px dashed #eee5d9}
+.lyr:last-child{border-bottom:0}
+.lyr .top{display:flex;align-items:center;gap:8px}
+.lyr input{accent-color:var(--ember);margin:0}
+.lyr label{flex:1;cursor:pointer;font-weight:500}
+.sw2{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid #0002}
+.ramp{height:8px;border-radius:4px;margin:5px 0 1px 22px}
+.rampl{display:flex;justify-content:space-between;margin-left:22px;font-size:10.5px;color:var(--muted)}
+.cls{margin:4px 0 0 22px;display:grid;grid-template-columns:1fr 1fr;gap:1px 8px;font-size:11.5px}
+.cls i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid #0002}
+.sub{margin-left:22px;font-size:11px;color:var(--muted);line-height:1.4}
+.opac{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:8px}
+.opac input{flex:1;accent-color:var(--ember)}
+.src{font-size:10.5px;color:var(--muted);margin-top:8px}
+#period{width:100%;margin-bottom:6px;padding:6px 8px}
+.legend{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;line-height:1.75}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid #0002}
+#hint{left:12px;bottom:12px;padding:7px 11px;color:var(--muted)}
+.leaflet-popup-content{font-family:"IBM Plex Sans Thai";font-size:12.5px;margin:10px 12px}
+.pop table td{padding:1px 6px 1px 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:480px;box-shadow:var(--sh)}
+.tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line);align-items:center}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--muted);border-bottom:2.5px solid transparent;font-weight:500}
+.tabs button.on{color:var(--ember);border-color:var(--ember);font-weight:700}
+.tabs .sp{flex:1}
+.unit{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.unit .seg button{padding:5px 10px;font-size:12.5px;border-bottom:0;color:var(--ink)}
+.tabs .unit .seg button.on{color:#fff;font-weight:600}
+.tab{display:none;padding:16px 18px;overflow:auto;flex:1}.tab.on{display:block}
+.empty{color:var(--muted);text-align:center;padding:36px 10px}
+.empty .big{font-size:34px;margin-bottom:6px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.kpi small{color:var(--muted);font-size:12px}.kpi div{font-size:22px;font-weight:700;margin-top:2px;line-height:1.2}
+.kpi em{font-style:normal;font-size:12px;color:var(--muted);font-weight:500}
+.kpi.hl{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74}
+.insights{display:grid;gap:8px;margin-bottom:14px}
+.ins{display:flex;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px}
+.ins b{font-weight:700}
+.charts{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.charts>div{height:290px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:var(--soft);position:sticky;top:0;font-weight:600;font-size:12.5px}
+th.l,td.l{text-align:left}
+tr:hover td{background:#fffaf3}
+.tools{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;max-width:340px;font-size:12.5px;text-align:center}
+.cm div{padding:10px;border-radius:8px}
+.cm .h{color:var(--muted);padding:4px}
+.acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.acc-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
+.acc-card h4{margin:0 0 8px;display:flex;justify-content:space-between}
+.pill{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px}
+.files{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.file{display:flex;gap:12px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);background:#fff;transition:.15s}
+.file:hover{border-color:var(--ember2);transform:translateY(-1px)}
+.file .ic{font-size:20px}
+.file b{display:block;font-size:13px}
+.file small{color:var(--muted);font-size:12px}
+.file.zip{grid-column:1/-1;background:linear-gradient(120deg,#fff7ed,#ffedd5);border-color:#fdba74}
+.muted{color:var(--muted)}
+.wf{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.wf div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;font-size:12.5px;position:relative}
+.wf b{display:block;font-size:13px;margin-bottom:2px}
+.wf i{position:absolute;top:8px;right:10px;font-style:normal;font-weight:700;color:#e7d9ca;font-size:20px}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.vcard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff}
+.vcard h3{margin:0 0 4px;font-size:15px}
+.vcard .row{margin-top:4px}
+.est{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.est div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12px}
+.est b{display:block;font-size:16px}
+#labbar{position:absolute;z-index:700;left:50%;bottom:14px;transform:translateX(-50%);background:#fffdfaf2;border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 30px #0003;padding:12px 14px;display:none;min-width:560px}
+#labbar.on{display:block}
+#labbar .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px}
+#labbar .bt{display:flex;gap:8px}
+#labbar .bt button{flex:1;padding:12px 8px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;font-weight:700}
+#labbar .bt button kbd{font:600 11px "IBM Plex Mono";background:#0000000f;border-radius:5px;padding:1px 6px;margin-left:6px}
+#labbar .b1{border-color:#dc2626!important;color:#b91c1c}#labbar .b1.sel,#labbar .b1:hover{background:#fee2e2}
+#labbar .b0{border-color:#16a34a!important;color:#15803d}#labbar .b0.sel,#labbar .b0:hover{background:#dcfce7}
+#labbar .b2.sel,#labbar .b2:hover{background:#f1ece5}
+#labbar .nav{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--muted)}
+#labbar .nav button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}
+.lbar{height:6px;background:#eee5d9;border-radius:9px;overflow:hidden;margin-bottom:8px}.lbar i{display:block;height:100%;background:var(--ember)}
+@media(max-width:1100px){.wrap{grid-template-columns:1fr}aside{position:static;height:auto}.kpis{grid-template-columns:repeat(2,1fr)}.charts,.acc-grid,.files{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">NF</div>
+  <div><h1>NorthFire-AI</h1><div class="sub" data-i="subtitle"></div></div>
+  <div class="sp"></div>
+  <span id="userChip" style="margin-right:10px"></span>
+  <button class="hbtn" id="usersBtn" data-i="users" hidden></button>
+  <button class="hbtn" id="appBtn" data-i="fieldApp"></button>
+  <div class="lang"><button data-l="th" class="on">ไทย</button><button data-l="en">EN</button></div>
+</header>
+
+<div class="wrap">
+<aside>
+  <div class="stepper" id="stepper"></div>
+  <div class="body">
+    <!-- STEP 1 -->
+    <section class="step on" data-s="1">
+      <h2 data-i="s1t"></h2><p class="lead" data-i="s1d"></p>
+      <div class="chips" id="prov"></div>
+      <div class="links"><a id="allProv" data-i="selAll"></a><a id="noProv" data-i="clear"></a></div>
+      <div class="note info"><span>🗺️</span><span data-i="s1map"></span></div>
+    </section>
+    <!-- STEP 2 -->
+    <section class="step" data-s="2">
+      <h2 data-i="s2t"></h2><p class="lead" data-i="s2d"></p>
+      <div class="row">
+        <div><span class="lbl" data-i="yFrom"></span><select id="yf"></select></div>
+        <div><span class="lbl" data-i="yTo"></span><select id="yt"></select></div>
+      </div>
+      <span class="lbl" data-i="sensorLbl"></span>
+      <div class="sensors" id="sensorBar"></div>
+      <span class="lbl" data-i="modeLbl"></span>
+      <div class="opt on" data-mode="monthly"><div class="r"></div><div><b><span data-i="mMonthly"></span><span class="tag" data-i="rec"></span></b><small data-i="mMonthlyD"></small></div></div>
+      <div class="opt" data-mode="season"><div class="r"></div><div><b data-i="mSeason"></b><small data-i="mSeasonD"></small></div></div>
+      <details id="winBox" hidden><summary data-i="winT"></summary>
+        <div class="row"><div><span class="lbl" data-i="preF"></span><input id="pre1" type="text" value="12-15"></div><div><span class="lbl" data-i="to"></span><input id="pre2" type="text" value="01-31"></div></div>
+        <div class="row"><div><span class="lbl" data-i="postF"></span><input id="post1" type="text" value="04-20"></div><div><span class="lbl" data-i="to"></span><input id="post2" type="text" value="05-15"></div></div>
+        <div class="muted" style="font-size:12px;margin-top:6px" data-i="winH"></div>
+      </details>
+      <div id="s2note"></div>
+    </section>
+    <!-- STEP 3 -->
+    <section class="step" data-s="3">
+      <h2 data-i="s3t"></h2><p class="lead" data-i="s3d"></p>
+      <div class="guide"><b data-i="gT"></b><ol>
+        <li><span data-i="g1"></span> <a href="https://firms.modaps.eosdis.nasa.gov/download/create.php" target="_blank" rel="noopener">FIRMS Archive Download ↗</a></li>
+        <li data-i="g2"></li><li data-i="g3"></li><li data-i="g4"></li></ol></div>
+      <div class="drop" id="drop"><div class="big">📂</div><b data-i="dropT"></b><div style="font-size:12px" data-i="dropS"></div></div>
+      <input type="file" id="firms" accept=".csv" multiple hidden>
+      <div id="fileList"></div>
+      <span class="lbl" data-i="confLbl"></span>
+      <div class="chips" id="conf"><span class="chip" data-v="l" data-i="cL"></span><span class="chip on" data-v="n" data-i="cN"></span><span class="chip on" data-v="h" data-i="cH"></span></div>
+      <div id="s3note"></div>
+    </section>
+    <!-- STEP 4 -->
+    <section class="step" data-s="4">
+      <h2 data-i="s4t"></h2><p class="lead" data-i="s4d"></p>
+      <span class="lbl" data-i="unitLbl"></span>
+      <div class="seg" id="unitSeg"><button data-u="rai" class="on" data-i="uRai"></button><button data-u="ha" data-i="uHa"></button><button data-u="km2" data-i="uKm2"></button></div>
+      <span class="lbl" data-i="smartLbl"></span>
+      <div class="sw"><div><b data-i="phT"></b><small data-i="phD"></small></div><label class="toggle"><input type="checkbox" id="phen" checked><span></span></label></div>
+      <div class="sw"><div><b data-i="atT"></b><small data-i="atD"></small></div><label class="toggle"><input type="checkbox" id="auto" checked><span></span></label></div>
+      <div class="sw"><div><b data-i="irT"></b><small data-i="irD"></small></div><label class="toggle"><input type="checkbox" id="indep" checked><span></span></label></div>
+      <div class="sw"><div><b data-i="dlT"></b><small data-i="dlD"></small></div><label class="toggle"><input type="checkbox" id="mklab" checked><span></span></label></div>
+      <div class="sw"><div><b data-i="rsT"></b><small data-i="rsD"></small></div><label class="toggle"><input type="checkbox" id="dlr"><span></span></label></div>
+      <div id="rsBox" hidden><span class="lbl" data-i="rsRes"></span><select id="rs"><option>20</option><option>30</option><option>60</option><option selected>100</option><option>250</option></select></div>
+      <details><summary data-i="adv"></summary>
+        <div class="row"><div><span class="lbl" data-i="aBurn"></span><input id="burn" type="number" step="0.01" value="0.27"></div><div><span class="lbl" data-i="aBuf"></span><input id="buf" type="number" value="500"></div></div>
+        <div class="row"><div><span class="lbl" data-i="aCs"></span><input id="cs" type="number" step="0.05" value="0.6"></div><div><span class="lbl" data-i="aNv"></span><input id="nv" type="number" value="300"></div></div>
+        <div class="row"><div><span class="lbl" data-i="aSs"></span><input id="ss" type="number" value="60"></div><div><span class="lbl" data-i="aNl"></span><input id="nl" type="number" value="2000"></div></div>
+      </details>
+    </section>
+    <!-- STEP 5 -->
+    <section class="step" data-s="5">
+      <h2 data-i="s5t"></h2><p class="lead" data-i="s5d"></p>
+      <div class="review" id="review"></div>
+      <div id="s5note"></div>
+    </section>
+    <!-- RUN VIEW -->
+    <section class="step" data-s="run">
+      <h2 id="runTitle"></h2><p class="lead" id="runSub"></p>
+      <div class="bar"><i id="bar"></i></div>
+      <ul class="stages" id="stages"></ul>
+      <details><summary data-i="logT"></summary><pre class="log" id="log"></pre></details>
+    </section>
+  </div>
+  <div class="foot" id="foot">
+    <button class="btn" id="back" data-i="back"></button>
+    <button class="btn pri" id="next"></button>
+  </div>
+</aside>
+
+<main>
+  <div class="mapbox">
+    <div id="map"></div>
+    <div class="mp" id="layers">
+      <div class="basem"><button data-b="light" class="on" data-i="bLight"></button><button data-b="sat" data-i="bSat"></button></div>
+      <div id="lyrBody"></div>
+    </div>
+    <div class="mp" id="hint" data-i="hint"></div>
+    <button class="mapbtn" id="fullBtn" title="Full screen">⤢</button>
+    <button class="mapbtn pin" id="pinBtn">📍</button>
+    <div id="labbar"></div>
+  </div>
+  <div class="split" id="split" title="drag"></div>
+  <div class="panel">
+    <div class="tabs" id="tabs">
+      <button data-t="summary" class="on" data-i="tSum"></button>
+      <button data-t="table" data-i="tTab"></button>
+      <button data-t="acc" data-i="tAcc"></button>
+      <button data-t="verify" data-i="tVer"></button>
+      <button data-t="files" data-i="tFiles"></button>
+      <div class="sp"></div>
+      <div class="unit"><span data-i="unitShort"></span><div class="seg" id="unitSeg2"><button data-u="rai" class="on" data-i="uRai"></button><button data-u="ha" data-i="uHa"></button><button data-u="km2" data-i="uKm2"></button></div></div>
+    </div>
+    <div class="tab on" id="t-summary"></div>
+    <div class="tab" id="t-table"></div>
+    <div class="tab" id="t-acc"></div>
+    <div class="tab" id="t-verify"></div>
+    <div class="tab" id="t-files"></div>
+  </div>
+</main>
+</div>
+
+<div class="modal" id="pinModal"><div style="width:min(520px,96vw);height:min(860px,94vh)"><div class="mh"><span data-i="pinT"></span><button id="pinClose">✕</button></div><iframe id="pinFrame" style="border:0;flex:1;width:100%"></iframe></div></div>
+<div class="modal" id="appModal"><div style="width:min(460px,94vw)"><div class="mh"><span data-i="fieldApp"></span><button id="appClose">✕</button></div>
+  <div style="padding:16px 18px;font-size:13.5px"><div id="qr" style="display:grid;place-items:center;margin:6px 0 12px"></div>
+  <div style="text-align:center;font-weight:700;word-break:break-all" id="appUrl"></div>
+  <div class="note info" style="margin-top:12px"><span>📱</span><span data-i="appHow"></span></div>
+  <div class="note warn"><span>🔒</span><span data-i="appHttps"></span></div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="expCsvP">⬇ CSV</button><button class="btn" id="expGjP">⬇ GeoJSON</button><span class="muted" style="font-size:12px;align-self:center" data-i="plotsExportNote"></span></div></div></div></div>
+<div class="modal" id="usersModal"><div style="width:min(860px,96vw);max-height:90vh"><div class="mh"><span data-i="users"></span><button id="usersClose">✕</button></div>
+  <div style="padding:12px 16px;overflow:auto" id="usersBody"></div></div></div>
+<div class="modal" id="imgModal" style="cursor:zoom-out"><img id="imgBig" style="max-width:94vw;max-height:92vh;border-radius:12px"></div>
+<script>
+/* ======================= i18n ======================= */
+const I = {
+th:{users:"👥 ผู้ใช้",plotsExportNote:"รูปถ่ายดูได้ใน Supabase Storage (bucket field-photos)",uName:"ชื่อ",uMail:"อีเมล",uAg:"หน่วยงาน",uRole:"บทบาท",uOk:"อนุมัติ",uSince:"สมัครเมื่อ",uSaved:"บันทึกแล้ว",
+ roleOpt:{officer:"เจ้าหน้าที่",researcher:"นักวิจัย",admin:"ผู้ดูแล"},
+ fieldApp:"📱 แอปภาคสนาม",pinT:"ปักจุดข้อมูลภาคสนาม",pinOn:"คลิกบนแผนที่ตรงตำแหน่งที่สำรวจ (กด Esc เพื่อยกเลิก)",
+ appHow:"สแกน QR ด้วยมือถือ แล้วกด “เพิ่มไปยังหน้าจอโฮม” เพื่อใช้เหมือนแอป บันทึกได้แม้ไม่มีสัญญาณ และระบบจะส่งให้เองเมื่อกลับมามีเน็ต",
+ appHttps:"เจ้าหน้าที่ต้องสมัครสมาชิกในแอป แล้วรอผู้ดูแลอนุมัติในเมนู 👥 ผู้ใช้ จึงจะส่งข้อมูลได้",
+ plotsExport:"⬇ ส่งออกจุดภาคสนามทั้งหมด (CSV + GeoJSON + รูป)",lPlots:(n)=>`จุดภาคสนาม (${n})`,
+ st:{burned:"ไหม้แล้ว",active:"กำลังไหม้",unburned:"ไม่ไหม้"},sv:{low:"ต่ำ",moderate:"ปานกลาง",high:"สูง",unknown:"ไม่ทราบ"},ft:{surface:"ไฟผิวดิน",crown:"ไฟเรือนยอด",ground:"ไฟใต้ดิน",unknown:"ไม่ทราบ"},
+ pSev:"ความรุนแรง",pBy:"ผู้สำรวจ",pSrc:{mobile_gps:"มือถือ (GPS)",mobile_exif:"มือถือ (พิกัดจากรูป)",mobile_manual:"มือถือ (กรอกเอง)",mobile_drag:"มือถือ (ปรับหมุด)",mobile_tap:"มือถือ (แตะแผนที่)",desktop:"ปักจุดบนระบบ"},
+ vDb:"ข้อมูลภาคสนามในระบบ (เชื่อมอัตโนมัติ)",vDbD:(a,b)=>`จุดที่สำรวจระหว่าง ${a} ถึง ${b} ในพื้นที่ศึกษา`,vDbNone:"ยังไม่มีจุดภาคสนามในช่วงนี้ ใช้แอปภาคสนามหรือปุ่ม 📍 บนแผนที่เพื่อเพิ่ม",vDbRun:"⟳ เทียบกับแผนที่อีกครั้ง",vOr:"หรืออัปโหลดไฟล์",
+ tVer:"ตรวจสอบภาคพื้นดิน",
+ wf:[["สร้างจุดตัวอย่าง","สุ่มแบบแบ่งชั้นตามผลแผนที่ (ไหม้/ไม่ไหม้)"],["แปลภาพแบบ blind","ดูภาพก่อน/หลังไฟ ไม่เห็นผลแผนที่"],["ผู้แปลคนที่ 2","แปลจุดชุดเดียวกัน เพื่อวัดความสอดคล้อง"],["ความถูกต้องและพื้นที่","ถ่วงน้ำหนักตามพื้นที่ + ช่วงความเชื่อมั่น 95%"]],
+ vA:"A · แปลภาพโดยผู้เชี่ยวชาญ",vAd:"มาตรฐาน Olofsson et al. (2014) · ใช้ภาพสีผสมเท็จจาก composite เดียวกับที่ใช้คำนวณ",
+ vB:"B · ข้อมูลภาคสนามจากเจ้าหน้าที่",vBd:"อัปโหลดจุดสำรวจไฟป่า (CSV หรือ GeoJSON) ระบบจะเทียบกับแผนที่ของช่วงที่เลือก",
+ vPeriod:"ช่วงที่ตรวจ",vName:"ชื่อผู้แปล",vNamePh:"เช่น ธิดาภัสร์",vN:"จุดต่อชั้น",vCreate:"สร้างจุดและเริ่มแปล",vCont:"แปลต่อ",vRes:"คำนวณผล",
+ vNeedName:"กรอกชื่อผู้แปลก่อน",vProg:(a,b)=>`แปลแล้ว ${a} / ${b} จุด`,vNone:"ยังไม่มีจุดตัวอย่างสำหรับช่วงนี้",
+ vTpl:"⬇ ดาวน์โหลดแม่แบบ CSV",vCols:"คอลัมน์ที่ต้องมี: latitude, longitude, status (burned / unburned หรือ ไหม้ / ไม่ไหม้) · แนะนำ: date, severity, officer, note",
+ vDrop:"ลากไฟล์ CSV / GeoJSON มาวาง หรือคลิกเพื่อเลือก",vUp:"กำลังตรวจ…",
+ vFieldRes:(a,b,c,d)=>`ใช้ได้ ${a} จาก ${b} จุด · นอกพื้นที่ ${c} · นอกช่วงเวลา ${d}`,
+ lab:{title:"แปลภาพ",of:(i,n)=>`จุดที่ ${i} / ${n}`,b:"ไหม้",u:"ไม่ไหม้",s:"ไม่แน่ใจ",prev:"← ก่อนหน้า",next:"ถัดไป →",pre:"ดูภาพก่อนไฟ",exit:"ออก",
+  help:"วงกลม = พิกเซลที่ต้องตัดสิน · กด P ค้างเพื่อดูภาพก่อนไฟ · ผลแผนที่ถูกซ่อนเพื่อไม่ให้มีอคติ",done:"แปลครบทุกจุดแล้ว 🎉"},
+ rI:(w)=>`ผู้แปล: ${w}`,rMap:"พื้นที่ไหม้ตามแผนที่",rEst:"พื้นที่ไหม้ที่ประมาณได้",rCi:"± ช่วงความเชื่อมั่น 95%",
+ rW:"OA ถ่วงน้ำหนัก",rAgree:(a,b,k,p)=>`ความสอดคล้องระหว่างผู้แปล ${a} กับ ${b}: Kappa <b>${k}</b> (ตรงกัน ${p})`,
+ rNote:"ค่าถ่วงน้ำหนักตามสัดส่วนพื้นที่ของแต่ละชั้น (Olofsson et al., 2014) ใช้รายงานในเปเปอร์ได้โดยตรง · พื้นที่ประมาณได้คือพื้นที่ไหม้ที่ปรับแก้ความคลาดเคลื่อนของแผนที่แล้ว",
+ lField:"จุดภาคสนาม",fOk:"ตรงกับแผนที่",fBad:"ไม่ตรงกับแผนที่",
+ subtitle:"ระบบวิเคราะห์ความรุนแรงไฟป่าภาคเหนือตอนบนด้วย AI · Sentinel-2 / Landsat + VIIRS บน Google Earth Engine",
+ steps:["พื้นที่","ช่วงเวลา","จุดความร้อน","ผลลัพธ์","ตรวจสอบ"],
+ s1t:"ขั้นที่ 1 · เลือกพื้นที่ศึกษา",s1d:"เลือกจังหวัดที่ต้องการวิเคราะห์ คลิกที่ชิปหรือคลิกบนแผนที่ก็ได้",selAll:"เลือกทั้ง 9 จังหวัด",clear:"ล้างการเลือก",
+ s1map:"เริ่มทดลองกับ 1 จังหวัดก่อน (ประมาณ 1–2 นาที) แล้วค่อยขยายเป็นทั้งภาค",
+ s2t:"ขั้นที่ 2 · ช่วงเวลาและวิธีวิเคราะห์",s2d:"ปีในที่นี้หมายถึงฤดูไฟ เช่น 2024 = ธ.ค. 2023 – พ.ค. 2024",yFrom:"ฤดูไฟเริ่มต้น (ค.ศ.)",yTo:"ฤดูไฟสิ้นสุด (ค.ศ.)",
+ sensorLbl:"ดาวเทียมที่ระบบจะใช้ให้อัตโนมัติ",modeLbl:"รูปแบบการวิเคราะห์",rec:"แนะนำ",
+ mMonthly:"รายเดือน ก.พ. · มี.ค. · เม.ย.",mMonthlyD:"เทียบภาพก่อนและหลังไฟห่างกันราว 3 สัปดาห์ ลดผลจากใบไม้ร่วง แม่นยำกว่า และเทียบกับงาน IJG (2025) ได้โดยตรง",
+ mSeason:"ภาพรวมทั้งฤดูไฟ",mSeasonD:"เทียบต้นฤดูกับปลายฤดูครั้งเดียว เห็นภาพรวมเร็ว แต่ต้องเปิดการแก้ผลฤดูกาลในขั้นที่ 4",
+ winT:"กำหนดหน้าต่างเวลาเอง (ดด-วว)",preF:"ก่อนไฟ ตั้งแต่",postF:"หลังไฟ ตั้งแต่",to:"ถึง",winH:"ถ้าช่วงก่อนไฟข้ามปี (เช่น 12-15 ถึง 01-31) ระบบจะใช้ปีก่อนหน้าให้อัตโนมัติ",
+ s3t:"ขั้นที่ 3 · ข้อมูลจุดความร้อน VIIRS",s3d:"ใช้ตรวจความถูกต้องของแผนที่ ปรับเกณฑ์อัตโนมัติ และสร้าง label สำหรับ AI",
+ gT:"วิธีได้ไฟล์ (ทำครั้งเดียว ใช้ได้ทุกปี)",g1:"เปิด",g2:"Country = Thailand · Fire Source = VIIRS S-NPP อย่างเดียว",g3:"ช่วงวันที่ให้ครอบคลุมทุกปีที่จะวิเคราะห์ · Format = CSV",g4:"รอลิงก์ทางอีเมล แล้วใช้ไฟล์ fire_archive_SV-C2_….csv",
+ dropT:"ลากไฟล์ CSV มาวาง หรือคลิกเพื่อเลือก",dropS:"ใส่ได้หลายไฟล์ (archive + nrt) · ระบบจะตรวจไฟล์ให้ก่อน",confLbl:"ระดับความเชื่อมั่นของจุดที่จะใช้",cL:"ต่ำ (l)",cN:"ปกติ (n)",cH:"สูง (h)",
+ s4t:"ขั้นที่ 4 · ผลลัพธ์และความสามารถอัจฉริยะ",s4d:"ค่าเริ่มต้นเหมาะกับงานส่วนใหญ่แล้ว",unitLbl:"หน่วยพื้นที่ที่จะแสดง",uRai:"ไร่",uHa:"เฮกตาร์",uKm2:"ตร.กม.",smartLbl:"ความสามารถอัจฉริยะ",
+ phT:"แก้ผลฤดูกาลอัตโนมัติ",phD:"หักผลใบไม้ร่วงหน้าแล้งออก โดยใช้พื้นที่ที่ไม่มีจุดความร้อนในรัศมี 2 กม. เป็นตัวอ้างอิง (dNBR offset)",
+ atT:"ปรับเกณฑ์ไหม้ให้เหมาะกับพื้นที่",atD:"เรียนรู้เกณฑ์ RBR ที่ให้ Kappa สูงสุดจากครึ่งหนึ่งของจุดตัวอย่าง แล้ววัดผลกับอีกครึ่ง (ต้องมีไฟล์ FIRMS)",
+ dlT:"สร้างชุด label สำหรับ deep learning",dlD:"เก็บจุดที่แผนที่และ VIIRS ให้ผลตรงกัน สำหรับเทรน U-Net",
+ rsT:"ดาวน์โหลดภาพ GeoTIFF",rsD:"RBR, dNBR, dNDVI และระดับความรุนแรง สำหรับใช้ใน QGIS/ArcGIS",rsRes:"ความละเอียด (เมตร)",
+ adv:"ตั้งค่าขั้นสูง (สำหรับนักวิจัย)",aBurn:"เกณฑ์ RBR คงที่",aBuf:"รัศมีรอบจุด VIIRS (ม.)",aCs:"Cloud Score+ ขั้นต่ำ",aNv:"จุดตัวอย่างต่อกลุ่ม",aSs:"สเกลคำนวณพื้นที่ (ม.)",aNl:"จุด label สำหรับ AI",
+ s5t:"ขั้นที่ 5 · ตรวจสอบก่อนเริ่ม",s5d:"ตรวจรายการด้านล่าง แล้วกด “เริ่มวิเคราะห์”",
+ rProv:"จังหวัด",rYears:"ฤดูไฟ",rMode:"รูปแบบ",rSensor:"ดาวเทียม",rFirms:"จุดความร้อน",rSmart:"อัจฉริยะ",rOut:"ผลลัพธ์",rTime:"เวลาโดยประมาณ",rJobs:"จำนวนช่วงที่คำนวณ",
+ none:"ไม่มี",min:"นาที",files:"ไฟล์",pts:"จุด",
+ back:"← ย้อนกลับ",next:"ถัดไป →",run:"▶ เริ่มวิเคราะห์",newRun:"↺ วิเคราะห์ใหม่",cancelView:"กลับไปแก้ค่า",
+ logT:"บันทึกการทำงาน (log)",
+ stages:{connect:"เชื่อมต่อ Google Earth Engine",hotspots:"อ่านและกรองจุดความร้อน",rbr:"สร้างภาพไร้เมฆและคำนวณ RBR",reference:"สกัดรอยไหม้อิสระ (MODIS + Landsat AI)",validate:"ตรวจความถูกต้องและปรับเกณฑ์",area:"สรุปพื้นที่ไหม้รายจังหวัด",raster:"ดึงไฟล์ GeoTIFF",package:"จัดเตรียมไฟล์ดาวน์โหลด"},
+ runT:"กำลังวิเคราะห์…",runDone:"วิเคราะห์เสร็จแล้ว",runErr:"เกิดข้อผิดพลาด",runSub:"ปิดหน้านี้ไม่ได้ระหว่างประมวลผล ผลจะขึ้นด้านขวาเมื่อเสร็จ",runDoneSub:"ดูผลในแผนที่และแท็บด้านขวา",
+ bLight:"แผนที่",bSat:"ดาวเทียม",gImg:"ภาพดาวเทียมจริง",gInd:"ข้อมูลอ้างอิงอิสระ",lScar:"รอยไหม้จาก AI (Landsat 30 ม.)",lScarE:"ขอบเขตรอยไหม้ AI",lMcd:"พื้นที่ไหม้ MODIS MCD64A1 (500 ม.)",
+ scarHint:"Random Forest เทรนด้วย label จาก MCD64A1 ไม่ใช้ Sentinel-2 หรือ VIIRS",indT:"เทียบกับข้อมูลอ้างอิงอิสระ (ไม่ใช่ VIIRS)",vsScar:"แผนที่นี้ เทียบกับ รอยไหม้ AI (Landsat)",vsMcd:"แผนที่นี้ เทียบกับ MODIS MCD64A1",
+ indNote:"ถ้าแผนที่สอดคล้องกับทั้ง VIIRS และแหล่งอิสระ แสดงว่าผลไม่ได้ขึ้นกับแหล่งอ้างอิงเดียว · MCD64A1 (500 ม.) มักตกหล่นไฟขนาดเล็ก ค่าความสอดคล้องจึงเป็นค่าขั้นต่ำ",
+ irT:"ตรวจยืนยันด้วยดาวเทียมอื่น",irD:"เพิ่มพื้นที่ไหม้ MODIS MCD64A1 และรอยไหม้ที่ AI สกัดจาก Landsat เป็นข้อมูลอ้างอิงอิสระ (เพิ่มเวลาราว 30 วินาทีต่อช่วง)",insScar:(k)=>`เทียบกับรอยไหม้ AI จาก Landsat (อิสระจาก VIIRS): Kappa <b>${k}</b>`,gRes:"ผลการวิเคราะห์",gRef:"ข้อมูลอ้างอิง",
+ lPreFc:"ก่อนไฟ · สีผสมเท็จ",lPostFc:"หลังไฟ · สีผสมเท็จ",lPostTc:"หลังไฟ · สีธรรมชาติ",fcHint:"รอยไหม้ = น้ำตาลแดง/ม่วงเข้ม · พืชปกติ = เขียว",
+ opac:"ความทึบ",rbrLo:"ฟื้นตัว",rbrHi:"รุนแรง",srcB:"ขอบเขต:",thLow:(t)=>`เกณฑ์อัตโนมัติ (${t}) ต่ำมาก ใกล้ขอบล่างที่ระบบค้นหา อาจเกิดจากไฟผิวดินที่ทำให้ RBR เปลี่ยนน้อย ควรดูภาพสีผสมเท็จประกอบก่อนสรุปผล`,lyrPeriod:"ช่วงที่แสดง",lSev:"ระดับความรุนแรง",lRbr:"ค่า RBR",lBurn:"พื้นที่ไหม้ (เกณฑ์อัตโนมัติ)",lHs:"จุดความร้อน VIIRS",lProv:"ขอบเขตจังหวัด",
+ hint:"💡 คลิกบนแผนที่เพื่อดูค่า RBR, dNDVI และการใช้ที่ดินของจุดนั้น",
+ tSum:"สรุปผล",tTab:"ตารางพื้นที่",tAcc:"ความถูกต้อง",tFiles:"ดาวน์โหลด",unitShort:"หน่วย",
+ emptyT:"ยังไม่มีผลการวิเคราะห์",emptyD:"ทำตามขั้นตอนทางซ้าย 5 ขั้น แล้วผลจะแสดงที่นี่",
+ cls:["ฟื้นตัวสูง","ฟื้นตัวต่ำ","ไม่ไหม้","รุนแรงต่ำ","ปานกลาง-ต่ำ","ปานกลาง-สูง","รุนแรงสูง"],
+ kBurn:"พื้นที่ไหม้",kPct:"ของพื้นที่",kHigh:"รุนแรงปานกลาง-สูงขึ้นไป",kHs:"จุดความร้อน VIIRS",kAcc:"ความถูกต้อง (Kappa)",
+ cProv:"พื้นที่ไหม้รายจังหวัด",cTrend:"พื้นที่ไหม้ตามช่วงเวลา",cHs:"จุดความร้อนรายเดือน",
+ thYear:"ปี/ช่วง",thProv:"จังหวัด",thBurn:"ไหม้ (≥ปานกลาง-ต่ำ)",thAuto:"ไหม้ (เกณฑ์อัตโนมัติ)",thPct:"% ของจังหวัด",exportCsv:"⬇ ส่งออกตารางนี้ (CSV)",
+ tabNote:"“ไหม้ (≥ปานกลาง-ต่ำ)” = ปานกลาง-ต่ำ + ปานกลาง-สูง + รุนแรงสูง ตามเกณฑ์ FIREMON (งาน IJG 2025)",
+ accFixed:"เกณฑ์คงที่",accAuto:"เกณฑ์อัตโนมัติ",accNone:"ต้องอัปโหลดไฟล์ FIRMS ในขั้นที่ 3 เพื่อวัดความถูกต้อง",
+ cmRef:"อ้างอิง (VIIRS)",cmPred:"แผนที่",burned:"ไหม้",unburned:"ไม่ไหม้",oa:"ความถูกต้องรวม (OA)",prod:"Producer's (ไหม้)",user:"User's (ไหม้)",nval:"จุดทดสอบ",
+ accNote:"วัดผลกับจุดทดสอบครึ่งที่ไม่ได้ใช้ปรับเกณฑ์ · อ้างอิง = อยู่ในรัศมีที่กำหนดจากจุด VIIRS ระหว่างภาพก่อนไฟกับหลังไฟ",
+ kLevels:["ต่ำมาก","ต่ำ","พอใช้","ปานกลาง","ดี","ดีมาก"],
+ fdesc:{"NorthFire_results.zip":["ดาวน์โหลดทั้งหมด (ZIP)","ทุกไฟล์ด้านล่างรวมในไฟล์เดียว"],"burn_area_by_province_ha.csv":["พื้นที่ไหม้รายจังหวัด","ทุกระดับความรุนแรง หน่วยเฮกตาร์"],"accuracy_summary.csv":["สรุปความถูกต้อง","OA, Kappa ทั้งเกณฑ์คงที่และอัตโนมัติ"],"dl_labels_agree.csv":["ชุด label สำหรับ AI","จุดที่แผนที่และ VIIRS ตรงกัน"],"hotspots_by_province_month.csv":["จุดความร้อนรายเดือน","นับแยกจังหวัด"],"hotspots_points.csv":["พิกัดจุดความร้อน","เฉพาะในพื้นที่และฤดูที่เลือก"],"params.json":["พารามิเตอร์การรัน","ใช้อ้างอิงในเปเปอร์ (reproducibility)"],"provinces.geojson":["ขอบเขตจังหวัด","GeoJSON สำหรับ GIS"]},fInt:["ผลการแปลภาพ","ทุกผู้แปล พร้อมค่าแผนที่"],fFld:["ผลเทียบจุดภาคสนาม","สถานะภาคสนามเทียบกับแผนที่"],
+ fVal:["จุดตรวจความถูกต้อง","ค่า RBR, dNDVI, LULC และระยะถึงจุดความร้อน"],fTif:["ภาพ GeoTIFF","EPSG:32647"],
+ ins:{
+  burned:(a,p,t)=>`ช่วง <b>${t}</b> มีพื้นที่ไหม้ <b>${a}</b> คิดเป็น <b>${p}</b> ของพื้นที่ที่เลือก`,
+  top:(n,a,p)=>`จังหวัดที่ไหม้มากที่สุดคือ <b>${n}</b> (${a}, ${p} ของจังหวัด)`,
+  trendUp:(f,t,c)=>`พื้นที่ไหม้ <b>เพิ่มขึ้น ${c}</b> จาก ${f} ถึง ${t}`,trendDn:(f,t,c)=>`พื้นที่ไหม้ <b>ลดลง ${c}</b> จาก ${f} ถึง ${t}`,
+  peak:(m,n)=>`จุดความร้อนสูงสุดในเดือน <b>${m}</b> (${n} จุด)`,
+  acc:(k,l)=>`ความสอดคล้องกับ VIIRS: Kappa <b>${k}</b> (ระดับ${l})`,
+  auto:(t,k1,k2)=>`ระบบปรับเกณฑ์ RBR เป็น <b>${t}</b> แทน 0.27 ทำให้ Kappa เปลี่ยนจาก ${k1} เป็น <b>${k2}</b>`,
+  offset:(o)=>`แก้ผลฤดูกาลแล้ว: หักค่า dNBR พื้นหลัง <b>${o}</b> (ผลจากใบไม้ร่วง ไม่ใช่ไฟ)`,
+  lowK:"ค่า Kappa ยังต่ำ ลองเลือกรูปแบบ <b>รายเดือน</b> ในขั้นที่ 2 หรือตรวจว่าไฟล์ FIRMS เป็นดาวเทียม S-NPP",
+  skip:(t,a,b)=>`ช่วง ${t} ข้ามไป เพราะภาพไร้เมฆไม่พอ (ก่อน ${a} / หลัง ${b} ภาพ)`},
+ n:{noProv:"เลือกอย่างน้อย 1 จังหวัด",yr:"ปีสิ้นสุดต้องไม่น้อยกว่าปีเริ่มต้น",
+  landsat:(y)=>`ฤดูไฟก่อนปี ${y} จะใช้ Landsat 8/9 (30 ม.) เพราะ Sentinel-2 ยังไม่ครอบคลุม`,
+  manyYears:(n)=>`${n} ฤดูไฟ: เหมาะกับการทำแบบจำลองพยากรณ์ (เปเปอร์ C)`,
+  seasonWarn:"โหมดทั้งฤดูได้รับผลจากใบไม้ร่วงมาก ระบบจะเปิดการแก้ผลฤดูกาลให้อัตโนมัติ",
+  noFile:"ไม่ใส่ไฟล์ก็วิเคราะห์ได้ แต่จะไม่มีค่าความถูกต้อง เกณฑ์อัตโนมัติ และ label สำหรับ AI",
+  mixSat:"มีไฟล์จากหลายดาวเทียม จุดเดียวกันอาจถูกนับซ้ำ แนะนำให้ใช้ S-NPP อย่างเดียวเพื่อเทียบกับงาน IJG",
+  notCover:(y)=>`ไฟล์ไม่ครอบคลุมฤดูไฟปี ${y} กลับไปขอข้อมูลจาก FIRMS เพิ่ม`,
+  fileOk:"ไฟล์ครอบคลุมทุกฤดูที่เลือก พร้อมใช้งาน",big:"GeoTIFF ละเอียด 20–30 ม. หลายจังหวัดอาจใช้เวลาเป็นชั่วโมง",reading:"กำลังตรวจไฟล์…"},
+ sat:{SV:"VIIRS S-NPP",J1V:"VIIRS NOAA-20",J2V:"VIIRS NOAA-21",M:"MODIS"},
+ pop:{rbr:"RBR",dnbr:"dNBR",dndvi:"dNDVI",sev:"ระดับ",lulc:"การใช้ที่ดิน",lu:["-","ป่า","เกษตร","อื่นๆ"],load:"กำลังอ่านค่า…",na:"ไม่มีข้อมูล (นอกพื้นที่หรือถูก mask)"}
+},
+en:{users:"👥 Users",plotsExportNote:"Photos are in Supabase Storage (bucket field-photos)",uName:"Name",uMail:"E-mail",uAg:"Agency",uRole:"Role",uOk:"Approved",uSince:"Joined",uSaved:"Saved",
+ roleOpt:{officer:"Officer",researcher:"Researcher",admin:"Admin"},
+ fieldApp:"📱 Field app",pinT:"Pin a field observation",pinOn:"Click the surveyed location on the map (Esc to cancel)",
+ appHow:"Scan with a phone and choose “Add to Home Screen” to use it like an app. It saves without signal and uploads automatically later",
+ appHttps:"Officers sign up in the app, then an admin approves them under 👥 Users before they can submit",
+ plotsExport:"⬇ Export all field plots (CSV + GeoJSON + photos)",lPlots:(n)=>`Field plots (${n})`,
+ st:{burned:"Burned",active:"Burning",unburned:"Unburned"},sv:{low:"low",moderate:"moderate",high:"high",unknown:"unknown"},ft:{surface:"surface",crown:"crown",ground:"ground",unknown:"unknown"},
+ pSev:"Severity",pBy:"Surveyor",pSrc:{mobile_gps:"phone (GPS)",mobile_exif:"phone (photo location)",mobile_manual:"phone (typed)",mobile_drag:"phone (pin moved)",mobile_tap:"phone (map tap)",desktop:"pinned in system"},
+ vDb:"Field plots in the system (linked automatically)",vDbD:(a,b)=>`Plots surveyed ${a} to ${b} inside the study area`,vDbNone:"No field plots for this period yet. Add them with the field app or the 📍 map button",vDbRun:"⟳ Compare again",vOr:"or upload a file",
+ tVer:"Ground truth",
+ wf:[["Generate samples","Stratified random by map class (burned/unburned)"],["Blind interpretation","Pre/post images only, map hidden"],["Second interpreter","Same points, to measure agreement"],["Accuracy and area","Area-weighted, with 95% confidence intervals"]],
+ vA:"A · Expert photo-interpretation",vAd:"Olofsson et al. (2014) good practice · false-colour imagery from the same composites",
+ vB:"B · Field plots from officers",vBd:"Upload fire survey points (CSV or GeoJSON); they are compared with the map of the selected period",
+ vPeriod:"Period",vName:"Interpreter name",vNamePh:"e.g. Thidapath",vN:"Points per stratum",vCreate:"Create points and start",vCont:"Continue",vRes:"Compute results",
+ vNeedName:"Enter the interpreter name first",vProg:(a,b)=>`${a} / ${b} points labelled`,vNone:"No sample yet for this period",
+ vTpl:"⬇ Download CSV template",vCols:"Required columns: latitude, longitude, status (burned / unburned) · Recommended: date, severity, officer, note",
+ vDrop:"Drop a CSV / GeoJSON file or click to browse",vUp:"Checking…",
+ vFieldRes:(a,b,c,d)=>`${a} of ${b} points used · outside area ${c} · outside period ${d}`,
+ lab:{title:"Interpretation",of:(i,n)=>`Point ${i} / ${n}`,b:"Burned",u:"Unburned",s:"Unsure",prev:"← Previous",next:"Next →",pre:"Pre-fire image",exit:"Exit",
+  help:"Circle = pixel to judge · hold P for the pre-fire image · map results are hidden to avoid bias",done:"All points labelled 🎉"},
+ rI:(w)=>`Interpreter: ${w}`,rMap:"Mapped burned area",rEst:"Estimated burned area",rCi:"± 95% CI",
+ rW:"Area-weighted OA",rAgree:(a,b,k,p)=>`Agreement between ${a} and ${b}: Kappa <b>${k}</b> (${p} identical)`,
+ rNote:"Area-weighted by stratum share (Olofsson et al., 2014), ready for reporting · the estimated area corrects the map for its omission and commission errors",
+ lField:"Field plots",fOk:"agrees with map",fBad:"disagrees with map",
+ subtitle:"AI-assisted wildfire burn-severity analysis for Upper Northern Thailand · Sentinel-2 / Landsat + VIIRS on Google Earth Engine",
+ steps:["Area","Period","Hotspots","Outputs","Review"],
+ s1t:"Step 1 · Study area",s1d:"Pick provinces by clicking the chips or the map",selAll:"Select all 9",clear:"Clear",
+ s1map:"Try one province first (about 1–2 min), then scale up to the whole region",
+ s2t:"Step 2 · Period and method",s2d:"A year means a fire season, e.g. 2024 = Dec 2023 – May 2024",yFrom:"First fire season",yTo:"Last fire season",
+ sensorLbl:"Satellite chosen automatically",modeLbl:"Analysis mode",rec:"Recommended",
+ mMonthly:"Monthly · Feb · Mar · Apr",mMonthlyD:"Pre/post images ~3 weeks apart, less leaf-fall bias, more accurate, directly comparable with the IJG (2025) study",
+ mSeason:"Whole season",mSeasonD:"One early vs late season comparison: fast overview, needs seasonal correction (Step 4)",
+ winT:"Custom date windows (MM-DD)",preF:"Pre-fire from",postF:"Post-fire from",to:"to",winH:"If the pre-fire window crosses New Year (e.g. 12-15 to 01-31) the previous year is used automatically",
+ s3t:"Step 3 · VIIRS hotspot data",s3d:"Used for accuracy assessment, automatic threshold tuning and AI training labels",
+ gT:"How to get the file (once, covers all years)",g1:"Open",g2:"Country = Thailand · Fire Source = VIIRS S-NPP only",g3:"Date range covering every season you analyse · Format = CSV",g4:"Wait for the e-mail link, use fire_archive_SV-C2_….csv",
+ dropT:"Drop CSV files here or click to browse",dropS:"Multiple files allowed (archive + nrt) · files are checked first",confLbl:"Hotspot confidence levels to use",cL:"Low (l)",cN:"Nominal (n)",cH:"High (h)",
+ s4t:"Step 4 · Outputs and smart features",s4d:"Defaults suit most analyses",unitLbl:"Area unit",uRai:"rai",uHa:"ha",uKm2:"km²",smartLbl:"Smart features",
+ phT:"Automatic seasonal correction",phD:"Removes dry-season leaf-fall using pixels with no hotspot within 2 km as reference (dNBR offset)",
+ atT:"Area-adapted burn threshold",atD:"Learns the RBR threshold with the highest Kappa on half of the samples and reports accuracy on the other half (needs FIRMS)",
+ dlT:"Create deep-learning labels",dlD:"Keeps points where the map and VIIRS agree, for U-Net training",
+ rsT:"Download GeoTIFF rasters",rsD:"RBR, dNBR, dNDVI and severity for QGIS/ArcGIS",rsRes:"Resolution (m)",
+ adv:"Advanced (for researchers)",aBurn:"Fixed RBR threshold",aBuf:"VIIRS buffer (m)",aCs:"Min Cloud Score+",aNv:"Samples per stratum",aSs:"Area scale (m)",aNl:"AI label points",
+ s5t:"Step 5 · Review",s5d:"Check the summary, then press “Run analysis”",
+ rProv:"Provinces",rYears:"Fire seasons",rMode:"Mode",rSensor:"Satellite",rFirms:"Hotspots",rSmart:"Smart",rOut:"Outputs",rTime:"Estimated time",rJobs:"Periods to compute",
+ none:"none",min:"min",files:"file(s)",pts:"points",
+ back:"← Back",next:"Next →",run:"▶ Run analysis",newRun:"↺ New analysis",cancelView:"Edit settings",
+ logT:"Processing log",
+ stages:{connect:"Connect to Google Earth Engine",hotspots:"Read and filter hotspots",rbr:"Cloud-free composites and RBR",reference:"Independent scars (MODIS + Landsat AI)",validate:"Validate and tune threshold",area:"Burned area per province",raster:"Fetch GeoTIFF",package:"Prepare downloads"},
+ runT:"Analysing…",runDone:"Analysis complete",runErr:"Something went wrong",runSub:"Keep this page open; results appear on the right",runDoneSub:"Explore the map and the tabs on the right",
+ bLight:"Map",bSat:"Satellite",gImg:"Satellite imagery",gInd:"Independent references",lScar:"AI burn scars (Landsat 30 m)",lScarE:"AI burn-scar outline",lMcd:"MODIS MCD64A1 burned area (500 m)",
+ scarHint:"Random Forest trained on MCD64A1 labels; no Sentinel-2 or VIIRS used",indT:"Agreement with independent references (not VIIRS)",vsScar:"This map vs AI burn scars (Landsat)",vsMcd:"This map vs MODIS MCD64A1",
+ indNote:"Agreement with both VIIRS and independent sources shows the result does not hinge on one reference · MCD64A1 (500 m) misses small fires, so its agreement is a lower bound",
+ irT:"Cross-check with other satellites",irD:"Adds MODIS MCD64A1 burned area and AI burn scars extracted from Landsat as independent references (about 30 s extra per period)",insScar:(k)=>`Against AI burn scars from Landsat (independent of VIIRS): Kappa <b>${k}</b>`,gRes:"Analysis results",gRef:"Reference data",
+ lPreFc:"Pre-fire · false colour",lPostFc:"Post-fire · false colour",lPostTc:"Post-fire · true colour",fcHint:"Burn scars = dark red/purple · healthy vegetation = green",
+ opac:"Opacity",rbrLo:"regrowth",rbrHi:"severe",srcB:"Boundaries:",thLow:(t)=>`Auto threshold (${t}) is very low, near the search limit. Surface fires change RBR only slightly; check the false-colour images before concluding`,lyrPeriod:"Period shown",lSev:"Burn severity",lRbr:"RBR value",lBurn:"Burned (auto threshold)",lHs:"VIIRS hotspots",lProv:"Province boundaries",
+ hint:"💡 Click the map to read RBR, dNDVI and land use at that point",
+ tSum:"Summary",tTab:"Area table",tAcc:"Accuracy",tFiles:"Downloads",unitShort:"Unit",
+ emptyT:"No results yet",emptyD:"Follow the 5 steps on the left; results will appear here",
+ cls:["Enhanced regrowth, high","Enhanced regrowth, low","Unburned","Low","Moderate-low","Moderate-high","High"],
+ kBurn:"Burned area",kPct:"of area",kHigh:"Moderate-high or worse",kHs:"VIIRS hotspots",kAcc:"Accuracy (Kappa)",
+ cProv:"Burned area by province",cTrend:"Burned area over time",cHs:"Hotspots per month",
+ thYear:"Year/period",thProv:"Province",thBurn:"Burned (≥ mod-low)",thAuto:"Burned (auto threshold)",thPct:"% of province",exportCsv:"⬇ Export this table (CSV)",
+ tabNote:"“Burned (≥ mod-low)” = moderate-low + moderate-high + high, FIREMON classes (IJG 2025)",
+ accFixed:"Fixed threshold",accAuto:"Auto threshold",accNone:"Upload a FIRMS file in Step 3 to assess accuracy",
+ cmRef:"Reference (VIIRS)",cmPred:"Map",burned:"Burned",unburned:"Unburned",oa:"Overall accuracy",prod:"Producer's (burned)",user:"User's (burned)",nval:"Test points",
+ accNote:"Scored on the held-out half not used for tuning · reference = within buffer of a VIIRS hotspot between pre- and post-fire images",
+ kLevels:["poor","slight","fair","moderate","substantial","almost perfect"],
+ fdesc:{"NorthFire_results.zip":["Download everything (ZIP)","All files below in one archive"],"burn_area_by_province_ha.csv":["Burned area by province","All severity classes, hectares"],"accuracy_summary.csv":["Accuracy summary","OA and Kappa, fixed and auto threshold"],"dl_labels_agree.csv":["AI training labels","Points where map and VIIRS agree"],"hotspots_by_province_month.csv":["Monthly hotspots","Per province"],"hotspots_points.csv":["Hotspot coordinates","Selected area and seasons only"],"params.json":["Run parameters","For reproducibility in the paper"],"provinces.geojson":["Province boundaries","GeoJSON for GIS"]},fInt:["Interpretation results","All interpreters, with map values"],fFld:["Field-plot check","Field status vs map"],
+ fVal:["Validation points","RBR, dNDVI, LULC and distance to hotspot"],fTif:["GeoTIFF raster","EPSG:32647"],
+ ins:{
+  burned:(a,p,t)=>`In <b>${t}</b>, <b>${a}</b> burned, <b>${p}</b> of the selected area`,
+  top:(n,a,p)=>`Most affected province: <b>${n}</b> (${a}, ${p} of the province)`,
+  trendUp:(f,t,c)=>`Burned area <b>rose ${c}</b> from ${f} to ${t}`,trendDn:(f,t,c)=>`Burned area <b>fell ${c}</b> from ${f} to ${t}`,
+  peak:(m,n)=>`Hotspots peaked in <b>${m}</b> (${n} detections)`,
+  acc:(k,l)=>`Agreement with VIIRS: Kappa <b>${k}</b> (${l})`,
+  auto:(t,k1,k2)=>`Threshold tuned to RBR <b>${t}</b> instead of 0.27; Kappa ${k1} → <b>${k2}</b>`,
+  offset:(o)=>`Seasonal correction applied: background dNBR of <b>${o}</b> removed (leaf fall, not fire)`,
+  lowK:"Kappa is still low: try <b>Monthly</b> mode in Step 2, or check that the FIRMS file is S-NPP",
+  skip:(t,a,b)=>`${t} skipped: not enough cloud-free images (pre ${a} / post ${b})`},
+ n:{noProv:"Select at least one province",yr:"Last season must not precede the first",
+  landsat:(y)=>`Seasons before ${y} use Landsat 8/9 (30 m) because Sentinel-2 does not cover them`,
+  manyYears:(n)=>`${n} fire seasons: suitable for predictive modelling (paper C)`,
+  seasonWarn:"Whole-season mode is strongly affected by leaf fall; seasonal correction will be switched on",
+  noFile:"You can run without a file, but there will be no accuracy, auto threshold or AI labels",
+  mixSat:"Files from several satellites: the same fire may be counted twice. Use S-NPP only to compare with the IJG study",
+  notCover:(y)=>`Files do not cover fire season ${y}; request more data from FIRMS`,
+  fileOk:"Files cover every selected season",big:"20–30 m GeoTIFF over several provinces may take hours",reading:"Checking file…"},
+ sat:{SV:"VIIRS S-NPP",J1V:"VIIRS NOAA-20",J2V:"VIIRS NOAA-21",M:"MODIS"},
+ pop:{rbr:"RBR",dnbr:"dNBR",dndvi:"dNDVI",sev:"Class",lulc:"Land use",lu:["-","Forest","Agriculture","Other"],load:"Reading…",na:"No data (outside area or masked)"}
+}};
+let LANG="th"; try{LANG=localStorage.getItem("nf_lang")||"th"}catch(e){}
+const t = k => I[LANG][k];
+
+/* ======================= state ======================= */
+const S = {step:1, mode:"monthly", unit:"rai", files:[], fileInfo:[], job:null, res:null, provGJ:null, period:null};
+const MAXY = new Date().getFullYear();
+const PAL = ["1a9850","91cf60","f7f7f7","fee08b","fdae61","f46d43","a50026"];
+let META={provinces:{}}, charts=[];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const PNAME = en => LANG==="th" ? (META.provinces[en]||en) : en;
+
+/* ======================= i18n apply ======================= */
+function applyLang(){
+  document.documentElement.lang=LANG;
+  $$("[data-i]").forEach(e=>{const v=t(e.dataset.i); if(typeof v==="string") e.innerHTML=v;});
+  $$(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===LANG));
+  renderStepper(); renderProvChips(); renderSensorBar(); renderFiles(); stepNotes(); renderReview(); updateFoot(); legend(); buildLayerPanel();
+  if(S.step==="run"&&S.jobDone&&S.res){ $("#runTitle").textContent=t("runDone"); $("#runSub").textContent=t("runDoneSub"); renderStages("done"); }
+  if(S.res) renderResults();
+  else emptyTabs();
+}
+$$(".lang button").forEach(b=>b.onclick=()=>{LANG=b.dataset.l; try{localStorage.setItem("nf_lang",LANG)}catch(e){} applyLang();});
+
+/* ======================= stepper ======================= */
+function renderStepper(){
+  $("#stepper").innerHTML = t("steps").map((s,i)=>{
+    const n=i+1, cls = S.step==="run" ? "done" : (n===S.step?"on":(n<S.step?"done":""));
+    return `<div class="stp ${cls}" data-n="${n}"><i>${cls==="done"?"✓":n}</i>${s}</div>`}).join("");
+  $$(".stp").forEach(e=>e.onclick=()=>{ if(S.step!=="run"||S.jobDone) go(+e.dataset.n) });
+}
+function go(n){
+  S.step=n; $$(".step").forEach(s=>s.classList.toggle("on", s.dataset.s==String(n)));
+  renderStepper(); stepNotes(); if(n===5) renderReview(); updateFoot();
+}
+function updateFoot(){
+  const back=$("#back"), next=$("#next");
+  if(S.step==="run"){
+    back.hidden = !S.jobDone; back.textContent=t("cancelView");
+    next.textContent=t("newRun"); next.disabled=!S.jobDone; return;
+  }
+  back.hidden=false; back.disabled=S.step===1; back.textContent=t("back");
+  next.textContent = S.step===5 ? t("run") : t("next");
+  next.disabled = !valid(S.step);
+}
+$("#back").onclick=()=>{ if(S.step==="run") go(4); else go(Math.max(1,S.step-1)); };
+$("#next").onclick=()=>{ if(S.step==="run") return go(1); if(S.step===5) return runJob(); go(S.step+1); };
+function valid(n){
+  if(n===1) return selProv().length>0;
+  if(n===2) return +$("#yt").value >= +$("#yf").value;
+  return true;
+}
+
+/* ======================= step 1: provinces ======================= */
+const sel = new Set(["Phayao"]);
+const selProv = () => [...sel];
+function renderProvChips(){
+  $("#prov").innerHTML = Object.keys(META.provinces).map(en=>`<span class="chip ${sel.has(en)?"on":""}" data-v="${en}">${PNAME(en)}</span>`).join("");
+  $$("#prov .chip").forEach(c=>c.onclick=()=>toggleProv(c.dataset.v));
+}
+function toggleProv(en){ sel.has(en)?sel.delete(en):sel.add(en); renderProvChips(); styleProv(); updateFoot(); }
+$("#allProv").onclick=()=>{Object.keys(META.provinces).forEach(p=>sel.add(p)); renderProvChips(); styleProv(); updateFoot();};
+$("#noProv").onclick=()=>{sel.clear(); renderProvChips(); styleProv(); updateFoot();};
+
+/* ======================= step 2: period ======================= */
+function fillYears(){
+  const opts=[]; for(let y=MAXY;y>=2013;y--) opts.push(`<option>${y}</option>`);
+  $("#yf").innerHTML=$("#yt").innerHTML=opts.join(""); $("#yf").value=$("#yt").value=Math.min(2024,MAXY);
+}
+["#yf","#yt"].forEach(s=>$(s).onchange=()=>{renderSensorBar(); stepNotes(); updateFoot(); checkFiles();});
+$$(".opt[data-mode]").forEach(o=>o.onclick=()=>{S.mode=o.dataset.mode; $$(".opt[data-mode]").forEach(x=>x.classList.toggle("on",x===o)); $("#winBox").hidden=S.mode!=="season"; if(S.mode==="season") $("#phen").checked=true; stepNotes();});
+function renderSensorBar(){
+  const a=+$("#yf").value, b=+$("#yt").value; if(!a||b<a){$("#sensorBar").innerHTML="";return;}
+  const n=b-a+1, l=Math.max(0,Math.min(b,2018)-a+1), s=n-l, h=[];
+  if(l) h.push(`<div style="flex:${l};background:#64748b">Landsat ${a}${l>1?"–"+(a+l-1):""}</div>`);
+  if(s) h.push(`<div style="flex:${s};background:#0f766e">Sentinel-2 ${a+l}${s>1?"–"+b:""}</div>`);
+  $("#sensorBar").innerHTML=h.join("");
+}
+
+/* ======================= step 3: FIRMS files ======================= */
+$("#drop").onclick=()=>$("#firms").click();
+$("#firms").onchange=e=>addFiles([...e.target.files]);
+["dragover","dragenter"].forEach(ev=>$("#drop").addEventListener(ev,e=>{e.preventDefault();$("#drop").classList.add("over")}));
+["dragleave","drop"].forEach(ev=>$("#drop").addEventListener(ev,()=>$("#drop").classList.remove("over")));
+$("#drop").addEventListener("drop",e=>{e.preventDefault(); addFiles([...e.dataTransfer.files].filter(f=>/\.csv$/i.test(f.name)))});
+$$("#conf .chip").forEach(c=>c.onclick=()=>c.classList.toggle("on"));
+function satOf(name){ const m=name.match(/_(SV|J1V|J2V|M)-C/); return m?m[1]:"?"; }
+async function addFiles(fs){
+  for(const f of fs){
+    if(S.files.some(x=>x.name===f.name)) continue;
+    const info={name:f.name,size:f.size,sat:satOf(f.name),loading:true};
+    S.files.push(f); S.fileInfo.push(info); renderFiles();
+    const txt=await f.text(); const lines=txt.split(/\r?\n/); const hdr=lines[0].toLowerCase().split(",");
+    const di=hdr.indexOf("acq_date"); let mn="9999",mx="0000",n=0;
+    if(di>=0) for(let i=1;i<lines.length;i++){ const c=lines[i].split(","); const d=c[di]; if(!d) continue; n++; if(d<mn)mn=d; if(d>mx)mx=d; }
+    Object.assign(info,{loading:false,n,from:mn,to:mx,bad:di<0});
+    renderFiles(); checkFiles();
+  }
+}
+function renderFiles(){
+  $("#fileList").innerHTML = S.fileInfo.map((f,i)=>`<div class="fcard"><div class="h"><span>📄 ${f.name}</span><span class="x" data-i2="${i}">✕</span></div>
+    <div class="muted">${f.loading?t("n").reading: f.bad?"⚠️ acq_date ?": `${t("sat")[f.sat]||f.sat} · ${f.from} → ${f.to} · ${f.n.toLocaleString()} ${t("pts")}`}</div></div>`).join("");
+  $$("#fileList .x").forEach(x=>x.onclick=()=>{const i=+x.dataset.i2; S.files.splice(i,1); S.fileInfo.splice(i,1); renderFiles(); checkFiles();});
+}
+function checkFiles(){ stepNotes(); updateFoot(); }
+
+/* ======================= step notes (smart guidance) ======================= */
+const note=(k,html,ic)=>`<div class="note ${k}"><span>${ic||{info:"ℹ️",warn:"⚠️",ok:"✅",bad:"⛔"}[k]}</span><span>${html}</span></div>`;
+function stepNotes(){
+  const a=+$("#yf").value, b=+$("#yt").value, N=t("n");
+  let h=""; if(b<a) h+=note("bad",N.yr);
+  else{ if(a<2019) h+=note("info",N.landsat(2019)); if(b-a+1>=5) h+=note("ok",N.manyYears(b-a+1)); if(S.mode==="season") h+=note("warn",N.seasonWarn); }
+  $("#s2note").innerHTML=h;
+  h=""; const fi=S.fileInfo.filter(f=>!f.loading&&!f.bad);
+  if(!S.files.length) h+=note("info",N.noFile);
+  else{
+    const sats=new Set(fi.map(f=>f.sat)); if(sats.size>1) h+=note("warn",N.mixSat);
+    const miss=[]; for(let y=a;y<=b;y++){ const lo=`${y}-02-01`,hi=`${y}-04-30`; if(!fi.some(f=>f.from<=lo&&f.to>=hi)) miss.push(y); }
+    h+= miss.length ? note("warn",N.notCover(miss.join(", "))) : (fi.length?note("ok",N.fileOk):"");
+  }
+  $("#s3note").innerHTML=h;
+}
+$("#dlr").onchange=()=>{$("#rsBox").hidden=!$("#dlr").checked};
+function segBind(id,cb){ $$(id+" button").forEach(b=>b.onclick=()=>cb(b.dataset.u)); }
+function setUnit(u){ S.unit=u; ["#unitSeg","#unitSeg2"].forEach(id=>$$(id+" button").forEach(b=>b.classList.toggle("on",b.dataset.u===u))); if(S.res) renderResults(); }
+segBind("#unitSeg",setUnit); segBind("#unitSeg2",setUnit);
+
+/* ======================= step 5: review ======================= */
+function nPeriods(){ const n=+$("#yt").value-+$("#yf").value+1; return n*(S.mode==="monthly"?3:1); }
+function renderReview(){
+  if(!META.provinces) return;
+  const p=selProv(), np=nPeriods(), est=Math.ceil(np*(0.6+0.25*p.length)+($("#dlr").checked?np*p.length*(120/ +$("#rs").value):0));
+  const smart=[$("#phen").checked&&t("phT"),$("#indep").checked&&t("irT"),$("#auto").checked&&t("atT"),$("#mklab").checked&&t("dlT")].filter(Boolean).join(" · ")||t("none");
+  const rows=[[t("rProv"),p.length===9?(LANG==="th"?"ทั้ง 9 จังหวัด":"All 9"):p.map(PNAME).join(", ")],
+    [t("rYears"),`${$("#yf").value} – ${$("#yt").value}`],[t("rMode"),S.mode==="monthly"?t("mMonthly"):t("mSeason")],
+    [t("rSensor"),$("#sensorBar").innerText.replace(/\n/g," · ")],
+    [t("rFirms"),S.files.length?`${S.files.length} ${t("files")}`:t("none")],[t("rSmart"),smart],
+    [t("rOut"),`${t("u"+(S.unit==="km2"?"Km2":S.unit==="ha"?"Ha":"Rai"))}${$("#dlr").checked?" · GeoTIFF "+$("#rs").value+" m":""}`],
+    [t("rJobs"),np],[t("rTime"),`~${est} ${t("min")}`]];
+  $("#review").innerHTML=rows.map(r=>`<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join("");
+  let h=""; if($("#dlr").checked && +$("#rs").value<=30 && p.length>1) h+=note("warn",t("n").big);
+  if(!S.files.length) h+=note("info",t("n").noFile);
+  $("#s5note").innerHTML=h;
+}
+
+/* ======================= run ======================= */
+function params(){
+  return {year_from:+$("#yf").value,year_to:+$("#yt").value,mode:S.mode,
+    pre_window:[$("#pre1").value,$("#pre2").value],post_window:[$("#post1").value,$("#post2").value],
+    sensor:"auto",provinces:selProv(),viirs_conf:$$("#conf .chip.on").map(c=>c.dataset.v),
+    burn_th:+$("#burn").value,buffer_m:+$("#buf").value,cloud_th:+$("#cs").value,n_valid:+$("#nv").value,
+    stats_scale:+$("#ss").value,n_labels:+$("#nl").value,make_labels:$("#mklab").checked,
+    phenology_fix:$("#phen").checked,independent_ref:$("#indep").checked,auto_threshold:$("#auto").checked,
+    download_raster:$("#dlr").checked,raster_scale:+$("#rs").value};
+}
+const STAGES=["connect","hotspots","rbr","reference","validate","area","raster","package"];
+async function runJob(){
+  const fd=new FormData(); fd.append("params",JSON.stringify(params())); S.files.forEach(f=>fd.append("firms",f));
+  S.jobDone=false; go("run"); $("#runTitle").textContent=t("runT"); $("#runSub").textContent=t("runSub"); $("#log").textContent="";
+  renderStages("connect");
+  const r=await NFAuth.api("/api/jobs",{method:"POST",body:fd}); const j=await r.json();
+  if(!r.ok){ finish(false, j.detail); return; }
+  poll(j.job_id);
+}
+function renderStages(cur){
+  const skip=new Set(); if(!S.files.length) skip.add("validate"); if(!$("#dlr").checked) skip.add("raster"); if(!$("#indep").checked) skip.add("reference");
+  const list=STAGES.filter(s=>!skip.has(s)); const ci=list.indexOf(cur);
+  $("#stages").innerHTML=list.map((s,i)=>`<li class="${cur==="done"||i<ci?"done":i===ci?"on":""}"><i>${cur==="done"||i<ci?"✓":""}</i>${t("stages")[s]}</li>`).join("");
+}
+async function poll(id){
+  const j=await (await NFAuth.api(`/api/jobs/${id}`)).json();
+  $("#bar").style.width=(j.progress*100).toFixed(0)+"%"; $("#log").textContent=j.log.join("\n"); $("#log").scrollTop=1e9;
+  renderStages(j.status==="done"?"done":j.stage);
+  if(j.status==="done"){ S.job=id; S.res=j.result; finish(true); return; }
+  if(j.status==="error"){ finish(false, j.result.error); return; }
+  setTimeout(()=>poll(id),2000);
+}
+function finish(ok,msg){
+  S.jobDone=true; $("#runTitle").textContent=ok?t("runDone"):t("runErr");
+  $("#runSub").innerHTML=ok?t("runDoneSub"):note("bad",msg||"");
+  if(ok){ $("#bar").style.width="100%"; renderResults(); }
+  renderStepper(); updateFoot();
+}
+
+/* ======================= map ======================= */
+const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([18.9,99.9],7);
+L.control.zoom({position:"topleft"}).addTo(map);
+const BASE={light:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, HERE, Garmin, © OSM",maxZoom:16}),
+ sat:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri"})};
+BASE.light.addTo(map);
+$$("#layers .basem button").forEach(b=>b.onclick=()=>{Object.values(BASE).forEach(x=>map.removeLayer(x)); BASE[b.dataset.b].addTo(map).bringToBack(); $$("#layers .basem button").forEach(x=>x.classList.toggle("on",x===b));});
+let provLayer=null; const LY={pre:null,post:null,tc:null,scar:null,scarE:null,mcd:null,sev:null,rbr:null,burn:null,hs:null};
+function styleProv(){ if(!provLayer) return; provLayer.setStyle(f=>sel.has(f.properties.province)?{color:"#c2410c",weight:2,fillColor:"#f97316",fillOpacity:S.res?0:.18}:{color:"#7c6f64",weight:1,fillOpacity:.03,fillColor:"#000"}); }
+function loadProvinces(){
+  fetch("/api/provinces").then(r=>r.ok?r.json():null).then(g=>{ if(!g) return; S.provGJ=g;
+    provLayer=L.geoJSON(g,{onEachFeature:(f,l)=>{l.on("click",e=>{ if(FP.pinning) return; if(!S.res||S.step!=="run"){ toggleProv(f.properties.province); L.DomEvent.stopPropagation(e);} }); l.bindTooltip(()=>PNAME(f.properties.province),{sticky:true});}}).addTo(map);
+    styleProv(); map.fitBounds(provLayer.getBounds());
+  }).catch(()=>{});
+}
+const ON={plots:true,pre:false,post:false,tc:false,scar:false,scarE:true,mcd:false,sev:true,burn:false,rbr:false,hs:true,prov:true}; let OPAC=.85;
+function buildLayerPanel(){
+  const lay=S.res?S.res.layers.filter(l=>!l.skipped):[], cur=lay.find(l=>l.id===S.period);
+  const row=(k,lab,sw,extra="")=>`<div class="lyr"><div class="top"><input type="checkbox" id="ly_${k}" ${ON[k]?"checked":""}>${sw}<label for="ly_${k}">${lab}</label></div>${ON[k]?extra:""}</div>`;
+  const sq=c=>`<span class="sw2" style="background:${c}"></span>`;
+  let h="";
+  if(lay.length){
+    h+=`<span class="lbl" style="margin-top:0">${t("lyrPeriod")}</span><select id="period">${lay.map(l=>`<option value="${l.id}" ${l.id===S.period?"selected":""}>${l.id.replace("_"," ")} · ${l.sensor}</option>`).join("")}</select>`;
+    h+=`<div class="grp">${t("gImg")}</div>`;
+    const dt=d=>d?`<div class="sub">${d[0]} → ${d[1]}</div>`:"";
+    h+=row("pre",t("lPreFc"),sq("linear-gradient(135deg,#3f7d3a,#9fbf6a)"),dt(cur&&cur.pre_dates)+`<div class="sub">${t("fcHint")}</div>`);
+    h+=row("post",t("lPostFc"),sq("linear-gradient(135deg,#6b2f3a,#3f7d3a)"),dt(cur&&cur.post_dates)+`<div class="sub">${t("fcHint")}</div>`);
+    h+=row("tc",t("lPostTc"),sq("linear-gradient(135deg,#7a6a52,#5b7a4a)"),dt(cur&&cur.post_dates));
+    if(!S.blind){
+    h+=`<div class="grp">${t("gRes")}</div>`;
+    h+=row("sev",t("lSev"),sq("linear-gradient(90deg,#1a9850,#fee08b,#a50026)"),
+      `<div class="cls">${[6,5,4,3,2,1,0].map(i=>`<span><i style="background:#${PAL[i]}"></i>${t("cls")[i]}</span>`).join("")}</div>`);
+    h+=row("burn",t("lBurn")+(cur?` (RBR ≥ ${cur.th_auto})`:""),sq("#ff3d00"));
+    h+=row("rbr",t("lRbr"),sq("linear-gradient(90deg,#2c7bb6,#ffffbf,#d7191c)"),
+      `<div class="ramp" style="background:linear-gradient(90deg,#2c7bb6,#ffffbf,#fdae61,#d7191c)"></div><div class="rampl"><span>−0.1 ${t("rbrLo")}</span><span>0.7 ${t("rbrHi")}</span></div>`);
+    h+=`<div class="opac">${t("opac")}<input type="range" id="opac" min="0.2" max="1" step="0.05" value="${OPAC}"></div>`;
+    if(cur&&(cur.scar_tiles||cur.mcd_tiles)){
+      h+=`<div class="grp">${t("gInd")}</div>`;
+      if(cur.scar_tiles){ h+=row("scarE",t("lScarE"),`<span class="sw2" style="background:transparent;border:2px solid #facc15"></span>`);
+        h+=row("scar",t("lScar"),sq("#fde047"),`<div class="sub">${t("scarHint")}</div>`); }
+      if(cur.mcd_tiles) h+=row("mcd",t("lMcd"),sq("#7c3aed"));
+    }
+    h+=`<div class="grp">${t("gRef")}</div>`;
+    h+=row("hs",t("lHs"),`<span class="sw2" style="background:#fff;border:2px solid #b91c1c;border-radius:50%"></span>`);
+    }
+  }
+  h+=row("plots",t("lPlots")(FP.n),`<span class="sw2" style="background:#f97316;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0004"></span>`);
+  h+=row("prov",t("lProv"),`<span class="sw2" style="background:transparent;border:2px solid #c2410c"></span>`);
+  if(S.res&&S.res.boundary_source) h+=`<div class="src">${t("srcB")} ${S.res.boundary_source}</div>`;
+  $("#lyrBody").innerHTML=h;
+  if($("#period")) $("#period").onchange=e=>{S.period=e.target.value; buildLayerPanel(); showPeriod(); if(S.res) renderResults();};
+  $$("#lyrBody input[type=checkbox]").forEach(i=>i.onchange=()=>{ON[i.id.slice(3)]=i.checked; buildLayerPanel(); showPeriod();});
+  if($("#opac")) $("#opac").oninput=e=>{OPAC=+e.target.value; ["sev","rbr","burn"].forEach(k=>LY[k]&&LY[k].setOpacity(OPAC));};
+}
+function legend(){}
+function showPeriod(){
+  Object.values(LY).forEach(x=>x&&map.removeLayer(x));
+  const l=S.res&&S.res.layers.find(x=>x.id===S.period); if(provLayer){ ON.prov?provLayer.addTo(map):map.removeLayer(provLayer); }
+  if(!l) return;
+  LY.pre=L.tileLayer(l.pre_fc_tiles||"",{opacity:1}); LY.post=L.tileLayer(l.post_fc_tiles||"",{opacity:1}); LY.tc=L.tileLayer(l.post_tc_tiles||"",{opacity:1});
+  LY.sev=L.tileLayer(l.severity_tiles,{opacity:OPAC}); LY.rbr=L.tileLayer(l.rbr_tiles,{opacity:OPAC}); LY.burn=L.tileLayer(l.burned_tiles,{opacity:OPAC});
+  LY.scar=L.tileLayer(l.scar_tiles||"",{opacity:.6}); LY.scarE=L.tileLayer(l.scar_edge_tiles||"",{opacity:1}); LY.mcd=L.tileLayer(l.mcd_tiles||"",{opacity:.6});
+  LY.hs=L.layerGroup((l.hotspots||[]).map(p=>L.circleMarker(p,{radius:2.5,color:"#b91c1c",weight:1,fillColor:"#fff",fillOpacity:1})));
+  const SRC={pre:"pre_fc_tiles",post:"post_fc_tiles",tc:"post_tc_tiles",scar:"scar_tiles",scarE:"scar_edge_tiles",mcd:"mcd_tiles"};
+  ["pre","post","tc","rbr","sev","burn","mcd","scar","scarE","hs"].forEach(k=>{ if(ON[k]&&LY[k]&&(!SRC[k]||l[SRC[k]])) LY[k].addTo(map); });
+  if(provLayer&&ON.prov) provLayer.bringToFront();
+}
+map.on("click",async e=>{
+  if(!S.res||!S.period||FP.pinning||$("#pinModal").classList.contains("on")) return; const P=t("pop");
+  const pop=L.popup().setLatLng(e.latlng).setContent(P.load).openOn(map);
+  try{ const v=await (await NFAuth.api(`/api/jobs/${S.job}/inspect?tag=${S.period}&lat=${e.latlng.lat}&lon=${e.latlng.lng}`)).json();
+    if(v.RBR==null){ pop.setContent(P.na); return; }
+    pop.setContent(`<div class="pop"><b>${S.period.replace("_"," ")}</b> · ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}<table>
+      <tr><td>${P.sev}</td><td><i style="display:inline-block;width:10px;height:10px;background:#${PAL[v.severity]};border:1px solid #0003"></i> <b>${t("cls")[v.severity]}</b></td></tr>
+      <tr><td>${P.rbr}</td><td><b>${v.RBR}</b></td></tr><tr><td>${P.dnbr}</td><td>${v.dNBR}</td></tr><tr><td>${P.dndvi}</td><td>${v.dNDVI}</td></tr>
+      <tr><td>${P.lulc}</td><td>${P.lu[v.lulc]||"-"}</td></tr></table></div>`);
+  }catch(err){ pop.setContent(P.na); }
+});
+
+/* ======================= results ======================= */
+const UF={rai:6.25,ha:1,km2:.01};
+const ua = ha => { const v=ha*UF[S.unit]; return v.toLocaleString(LANG==="th"?"th-TH":"en-US",{maximumFractionDigits:S.unit==="km2"?2:0})+" "+t(S.unit==="km2"?"uKm2":S.unit==="ha"?"uHa":"uRai"); };
+const uv = ha => +(ha*UF[S.unit]).toFixed(S.unit==="km2"?2:1);
+const pct = x => (x*100).toLocaleString(undefined,{maximumFractionDigits:1})+"%";
+const burned = r => r.ha_ModLow+r.ha_ModHigh+r.ha_High;
+const kLevel = k => t("kLevels")[k<0?0:k<=.2?1:k<=.4?2:k<=.6?3:k<=.8?4:5];
+const kColor = k => k>.6?["#15803d","#ecfdf3"]:k>.4?["#b45309","#fff7e6"]:["#b91c1c","#fef2f2"];
+const per = (y,p) => `${y} ${p}`;
+
+function emptyTabs(){ ["summary","table","acc","verify","files"].forEach(x=>$("#t-"+x).innerHTML=`<div class="empty"><div class="big">🔥</div><b>${t("emptyT")}</b><br>${t("emptyD")}</div>`); }
+$$("#tabs > button").forEach(b=>b.onclick=()=>{ $$("#tabs > button").forEach(x=>x.classList.toggle("on",x===b)); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t-"+b.dataset.t)); });
+
+function renderResults(){
+  const R=S.res, lay=R.layers.filter(l=>!l.skipped);
+  if(!S.period && lay.length) S.period=lay[lay.length-1].id;
+  buildLayerPanel(); styleProv(); showPeriod();
+  charts.forEach(c=>c.destroy()); charts=[];
+  const area=R.area, keys=[...new Set(area.map(a=>a.year+"_"+a.period))];
+  const cur=S.period||keys[keys.length-1], rows=area.filter(a=>a.year+"_"+a.period===cur);
+  const PA=R.province_area_ha||{}, totA=rows.reduce((s,r)=>s+(PA[r.province]||0),0);
+  const B=rows.reduce((s,r)=>s+burned(r),0), Bauto=rows.reduce((s,r)=>s+(r.ha_burned_auto||0),0), H=rows.reduce((s,r)=>s+r.ha_ModHigh+r.ha_High,0);
+  const m=R.metrics.find(x=>x.year+"_"+x.period===cur), useAuto=m&&m.th_auto!==m.th_fixed;
+  const Bshow=useAuto?Bauto:B, kap=m?(m.auto.kappa??null):null;
+  const nHs=R.hotspots.reduce((s,r)=>s+r.n_hotspots,0);
+  const kc=kap!=null?kColor(kap):["#6e635a","#fff"];
+
+  // insights
+  const In=t("ins"), ins=[];
+  ins.push(["info",In.burned(ua(Bshow),totA?pct(Bshow/totA):"–",cur.replace("_"," "))]);
+  if(rows.length>1){ const top=[...rows].sort((a,b)=>(useAuto?b.ha_burned_auto-a.ha_burned_auto:burned(b)-burned(a)))[0]; const ta=useAuto?top.ha_burned_auto:burned(top); ins.push(["info",In.top(PNAME(top.province),ua(ta),PA[top.province]?pct(ta/PA[top.province]):"–")]); }
+  const lcur=R.layers.find(l=>l.id===cur); if(lcur&&Math.abs(lcur.dnbr_offset||0)>0.005) ins.push(["ok",In.offset((+lcur.dnbr_offset).toFixed(3))]);
+  if(m){ ins.push([kap>.6?"ok":kap>.4?"warn":"bad",In.acc(kap.toFixed(2),kLevel(kap))]);
+    if(useAuto) ins.push(["ok",In.auto(m.th_auto,(m.fixed.kappa??0).toFixed(2),(m.auto.kappa??0).toFixed(2))]);
+    if(kap<=.4) ins.push(["warn",In.lowK]);
+    if(m.vs_scar&&m.vs_scar.kappa!=null) ins.push([m.vs_scar.kappa>.4?"ok":"warn",t("insScar")(m.vs_scar.kappa.toFixed(2))]);
+    if(useAuto&&m.th_auto<=0.07) ins.push(["warn",t("thLow")(m.th_auto)]); }
+  if(keys.length>1){ const tot=k=>area.filter(a=>a.year+"_"+a.period===k).reduce((s,r)=>s+(useAuto?r.ha_burned_auto:burned(r)),0);
+    const f=tot(keys[0]), l2=tot(keys[keys.length-1]); if(f>0){ const c=(l2-f)/f; ins.push(["info",(c>=0?In.trendUp:In.trendDn)(keys[0].replace("_"," "),keys[keys.length-1].replace("_"," "),pct(Math.abs(c)))]);}}
+  if(R.hotspots.length){ const mm={}; R.hotspots.forEach(h=>mm[h.month]=(mm[h.month]||0)+h.n_hotspots); const pk=Object.entries(mm).sort((a,b)=>b[1]-a[1])[0]; ins.push(["info",In.peak(pk[0],pk[1].toLocaleString())]); }
+  R.layers.filter(l=>l.skipped).forEach(l=>ins.push(["warn",In.skip(l.id.replace("_"," "),l.n_pre,l.n_post)]));
+
+  $("#t-summary").innerHTML=`<div class="kpis">
+    <div class="kpi hl"><small>${t("kBurn")} · ${cur.replace("_"," ")}</small><div>${ua(Bshow)}</div><em>${totA?pct(Bshow/totA)+" "+t("kPct"):""}</em></div>
+    <div class="kpi"><small>${t("kHigh")}</small><div>${ua(H)}</div><em>${totA?pct(H/totA)+" "+t("kPct"):""}</em></div>
+    <div class="kpi"><small>${t("kHs")}</small><div>${nHs?nHs.toLocaleString():"–"}</div><em>${R.hotspots.length?($("#yf").value===$("#yt").value?$("#yf").value:$("#yf").value+"–"+$("#yt").value):""}</em></div>
+    <div class="kpi" style="background:${kc[1]}"><small>${t("kAcc")}</small><div style="color:${kc[0]}">${kap!=null?kap.toFixed(2):"–"}</div><em>${kap!=null?kLevel(kap)+" · OA "+pct(m.auto.overall_accuracy):""}</em></div>
+  </div>
+  <div class="insights">${ins.map(([k,h])=>note(k,h,{info:"💡",ok:"✅",warn:"⚠️",bad:"⛔"}[k])).join("")}</div>
+  <div class="charts"><div><canvas id="c1"></canvas></div><div><canvas id="c2"></canvas></div></div>`;
+  Chart.defaults.font.family="IBM Plex Sans Thai"; Chart.defaults.color="#6e635a";
+  if(rows.length){
+    const srt=[...rows].sort((a,b)=>burned(b)-burned(a));
+    charts.push(new Chart($("#c1"),{type:"bar",data:{labels:srt.map(r=>PNAME(r.province)),
+      datasets:[["ha_ModLow",4],["ha_ModHigh",5],["ha_High",6]].map(([k,i])=>({label:t("cls")[i],backgroundColor:"#"+PAL[i],data:srt.map(r=>uv(r[k])),borderRadius:4}))},
+      options:{indexAxis:"y",maintainAspectRatio:false,plugins:{title:{display:true,text:`${t("cProv")} (${t(S.unit==="km2"?"uKm2":S.unit==="ha"?"uHa":"uRai")}) · ${cur.replace("_"," ")}`,font:{weight:600}},legend:{position:"bottom"}},scales:{x:{stacked:true,grid:{color:"#eee5d9"}},y:{stacked:true,grid:{display:false}}}}}));
+  }
+  if(keys.length>1){
+    charts.push(new Chart($("#c2"),{type:"bar",data:{labels:keys.map(k=>k.replace("_"," ")),datasets:[{label:t("kBurn"),backgroundColor:keys.map(k=>k===cur?"#c2410c":"#fdba74"),borderRadius:6,
+      data:keys.map(k=>uv(area.filter(a=>a.year+"_"+a.period===k).reduce((s,r)=>s+(useAuto?r.ha_burned_auto:burned(r)),0)))}]},
+      options:{maintainAspectRatio:false,plugins:{title:{display:true,text:t("cTrend"),font:{weight:600}},legend:{display:false}},scales:{y:{grid:{color:"#eee5d9"}},x:{grid:{display:false}}}}}));
+  } else if(R.hotspots.length){
+    const mm={}; R.hotspots.forEach(h=>mm[h.month]=(mm[h.month]||0)+h.n_hotspots); const ms=Object.keys(mm).sort();
+    charts.push(new Chart($("#c2"),{type:"bar",data:{labels:ms,datasets:[{label:t("kHs"),backgroundColor:"#f97316",borderRadius:6,data:ms.map(x=>mm[x])}]},
+      options:{maintainAspectRatio:false,plugins:{title:{display:true,text:t("cHs"),font:{weight:600}},legend:{display:false}},scales:{y:{grid:{color:"#eee5d9"}},x:{grid:{display:false}}}}}));
+  }
+
+  // table
+  const uName=t(S.unit==="km2"?"uKm2":S.unit==="ha"?"uHa":"uRai");
+  const head=[t("thYear"),t("thProv"),...t("cls"),t("thBurn"),t("thAuto"),t("thPct")];
+  const body=area.map(r=>{const pa=PA[r.province]; return [per(r.year,r.period),PNAME(r.province),...["ER_high","ER_low","Unburned","Low","ModLow","ModHigh","High"].map(c=>uv(r["ha_"+c])),uv(burned(r)),uv(r.ha_burned_auto||0),pa?((useAuto?r.ha_burned_auto:burned(r))/pa*100).toFixed(1):""]});
+  $("#t-table").innerHTML=`<div class="tools"><span class="muted">${uName}</span><button class="btn" id="expCsv">${t("exportCsv")}</button></div>
+    <table><tr>${head.map((h,i)=>`<th class="${i<2?"l":""}">${h}</th>`).join("")}</tr>${body.map(r=>`<tr>${r.map((v,i)=>`<td class="${i<2?"l":""}">${i>=2&&i<head.length-1?(+v).toLocaleString():v}</td>`).join("")}</tr>`).join("")}</table>
+    <div class="muted" style="font-size:12px;margin-top:8px">${t("tabNote")}</div>`;
+  $("#expCsv").onclick=()=>{ const csv="\ufeff"+[head.map(h=>h+(h===t("thPct")||h===t("thYear")||h===t("thProv")?"":` (${uName})`)),...body].map(r=>r.map(v=>`"${v}"`).join(",")).join("\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`northfire_area_${S.unit}.csv`; a.click(); };
+
+  // accuracy
+  if(!R.metrics.length) $("#t-acc").innerHTML=`<div class="empty"><div class="big">🎯</div>${t("accNone")}</div>`;
+  else {
+    const card=(a,lab,pill)=>{ if(!a||!a.confusion_matrix) return ""; const c=a.confusion_matrix, kc=kColor(a.kappa);
+      const f1=(2*c[1][1])/((2*c[1][1]+c[0][1]+c[1][0])||1);
+      return `<div class="acc-card"><h4><span>${lab}</span><span class="pill" style="background:${kc[1]};color:${kc[0]}">κ ${a.kappa.toFixed(2)} · ${kLevel(a.kappa)}</span></h4>
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+      <div class="cm"><div class="h"></div><div class="h">${t("cmPred")}: ${t("unburned")}</div><div class="h">${t("cmPred")}: ${t("burned")}</div>
+        <div class="h" style="text-align:right">${pill}: ${t("unburned")}</div><div style="background:#dcfce7">${c[0][0]}</div><div style="background:#fee2e2">${c[0][1]}</div>
+        <div class="h" style="text-align:right">${pill}: ${t("burned")}</div><div style="background:#fee2e2">${c[1][0]}</div><div style="background:#dcfce7">${c[1][1]}</div></div>
+      <div style="font-size:13px;line-height:1.9">${t("oa")}: <b>${pct(a.overall_accuracy)}</b><br>F1 (${t("burned")}): <b>${f1.toFixed(2)}</b><br>${t("prod")}: <b>${pct(a.producer_acc_burned)}</b><br>${t("user")}: <b>${pct(a.user_acc_burned)}</b><br>${t("nval")}: ${a.n}</div></div></div>`;};
+    $("#t-acc").innerHTML=R.metrics.map(m=>`<h3 style="margin:4px 0 10px">${per(m.year,m.period)} <span class="muted" style="font-size:12.5px;font-weight:400">· ${m.n_hotspots.toLocaleString()} hotspots</span></h3>
+      <div class="acc-grid" style="margin-bottom:12px">${card(m.fixed,`${t("accFixed")} · RBR ≥ ${m.th_fixed}`,t("cmRef"))}${card(m.auto,`${t("accAuto")} · RBR ≥ ${m.th_auto}`,t("cmRef"))}</div>
+      ${(m.vs_scar||m.vs_mcd)?`<div class="muted" style="font-weight:600;margin:4px 0 8px">${t("indT")}</div><div class="acc-grid" style="margin-bottom:18px">${card(m.vs_scar,t("vsScar"),"AI scar")}${card(m.vs_mcd,t("vsMcd"),"MCD64A1")}</div>`:""}`).join("")
+      +`<div class="muted" style="font-size:12px">${t("accNote")}<br>${t("indNote")}</div>`;
+  }
+
+  if(V.tag===null||!vPeriods().includes(V.tag)){ V.tag=null; V.sess=null; V.res=null; V.field=null; }
+  if(!V.sess&&S.job){ V.tag=V.tag||cur; loadSession(); } else renderVerify();
+  renderFilesTab();
+}
+function renderFilesTab(){
+  const R=S.res; if(!R) return;
+  const fd=t("fdesc"), ord=f=>f.endsWith(".zip")?0:f.endsWith(".tif")?3:f.startsWith("validation")?2:1;
+  $("#t-files").innerHTML=`<div class="files">${[...R.files].sort((a,b)=>ord(a)-ord(b)).map(f=>{
+    const d=fd[f]||(f.startsWith("interpretation")?[t("fInt")[0]+" · "+f.slice(15,-4).replace("_"," "),t("fInt")[1]]:f.startsWith("field_check")?[t("fFld")[0]+" · "+f.slice(12,-4).replace("_"," "),t("fFld")[1]]:f.startsWith("validation")?[t("fVal")[0]+" · "+f.slice(11,-4).replace("_"," "),t("fVal")[1]]:f.endsWith(".tif")?[f,t("fTif")[1]]:[f,""]);
+    const ic=f.endsWith(".zip")?"📦":f.endsWith(".tif")?"🗺️":f.endsWith(".json")||f.endsWith(".geojson")?"🧾":"📊";
+    return `<a class="file ${f.endsWith(".zip")?"zip":""}" href="/api/jobs/${S.job}/files/${f}" download><span class="ic">${ic}</span><span><b>${d[0]}</b><small>${d[1]}${d[0]!==f?" · "+f:""}</small></span></a>`}).join("")}</div>`;
+}
+
+
+/* ======================= map size ======================= */
+(function(){
+  const mb=$(".mapbox"), sp=$("#split"); let y0=0,h0=0,drag=false;
+  try{ const h=localStorage.getItem("nf_mapH"); if(h) mb.style.setProperty("--mapH",h); }catch(e){}
+  sp.addEventListener("mousedown",e=>{drag=true;y0=e.clientY;h0=mb.getBoundingClientRect().height;document.body.style.userSelect="none";});
+  window.addEventListener("mousemove",e=>{ if(!drag) return; const h=Math.max(380,Math.min(window.innerHeight*0.95,h0+e.clientY-y0)); mb.style.setProperty("--mapH",h+"px"); map.invalidateSize(); });
+  window.addEventListener("mouseup",()=>{ if(!drag) return; drag=false; document.body.style.userSelect=""; try{localStorage.setItem("nf_mapH",mb.style.getPropertyValue("--mapH"))}catch(e){} });
+  $("#fullBtn").onclick=()=>{ mb.classList.toggle("full"); $("#fullBtn").textContent=mb.classList.contains("full")?"✕":"⤢"; setTimeout(()=>map.invalidateSize(),50); };
+  window.addEventListener("resize",()=>map.invalidateSize());
+})();
+
+/* ======================= verification ======================= */
+const V={sess:null,tag:null,who:"",i:0,field:null,fieldLayer:null,saved:null,res:null};
+function vPeriods(){ return S.res?S.res.layers.filter(l=>!l.skipped).map(l=>l.id):[]; }
+function renderVerify(){
+  const P=vPeriods(); if(!P.length){ $("#t-verify").innerHTML=`<div class="empty"><div class="big">🧭</div>${t("emptyT")}</div>`; return; }
+  V.tag=V.tag&&P.includes(V.tag)?V.tag:(S.period||P[P.length-1]);
+  const wf=t("wf").map((w,i)=>`<div><i>${i+1}</i><b>${w[0]}</b>${w[1]}</div>`).join("");
+  const n=V.sess?V.sess.points.length:0, done=V.sess&&V.who&&V.sess.labels[V.who]?Object.keys(V.sess.labels[V.who]).length:0;
+  $("#t-verify").innerHTML=`<div class="wf">${wf}</div><div class="vgrid">
+   <div class="vcard"><h3>${t("vA")}</h3><div class="muted" style="font-size:12.5px">${t("vAd")}</div>
+     <div class="row"><div><span class="lbl">${t("vPeriod")}</span><select id="vTag">${P.map(p=>`<option ${p===V.tag?"selected":""} value="${p}">${p.replace("_"," ")}</option>`).join("")}</select></div>
+       <div><span class="lbl">${t("vN")}</span><input id="vN" type="number" value="50" min="10" max="500"></div></div>
+     <span class="lbl">${t("vName")}</span><input id="vWho" type="text" placeholder="${t("vNamePh")}" value="${V.who}">
+     <div style="margin:10px 0 4px" class="muted">${n?t("vProg")(done,n):t("vNone")}</div>
+     ${n?`<div class="lbar"><i style="width:${n?done/n*100:0}%"></i></div>`:""}
+     <div style="display:flex;gap:8px"><button class="btn pri" id="vStart">${n?t("vCont"):t("vCreate")}</button>${n?`<button class="btn" id="vCalc">${t("vRes")}</button>`:""}</div>
+     <div id="vMsg"></div><div id="vRes"></div></div>
+   <div class="vcard"><h3>${t("vB")}</h3>
+     <div style="font-weight:600;margin:6px 0 2px">${t("vDb")}</div><div id="dbRes"></div>
+     <div style="border-top:1px dashed var(--line);margin:14px 0 8px"></div>
+     <div class="muted" style="font-size:12.5px"><b>${t("vOr")}</b> · ${t("vBd")}</div>
+     <p style="margin:10px 0"><a href="/api/field-template.csv" download>${t("vTpl")}</a></p>
+     <div class="muted" style="font-size:12px;margin-bottom:8px">${t("vCols")}</div>
+     <div class="drop" id="fDrop"><div class="big">📍</div><b>${t("vDrop")}</b></div><input type="file" id="fFile" accept=".csv,.geojson,.json" hidden>
+     <div id="fRes"></div></div></div>`;
+  $("#vTag").onchange=e=>{V.tag=e.target.value; loadSession();};
+  $("#vWho").oninput=e=>{V.who=e.target.value.trim(); try{localStorage.setItem("nf_who",V.who)}catch(_){}};
+  $("#vStart").onclick=startLabeling;
+  if($("#vCalc")) $("#vCalc").onclick=calcResults;
+  $("#fDrop").onclick=()=>$("#fFile").click();
+  $("#fFile").onchange=e=>e.target.files[0]&&uploadField(e.target.files[0]);
+  ["dragover","dragenter"].forEach(ev=>$("#fDrop").addEventListener(ev,e=>{e.preventDefault();$("#fDrop").classList.add("over")}));
+  $("#fDrop").addEventListener("drop",e=>{e.preventDefault();$("#fDrop").classList.remove("over"); e.dataTransfer.files[0]&&uploadField(e.dataTransfer.files[0]);});
+  if(V.res) showResults(); if(V.field) showField();
+  if(V.db&&V.db._tag===V.tag) renderDb(); else autoField().then(()=>{ if(V.db) V.db._tag=V.tag; });
+}
+async function loadSession(){
+  V.sess=null; V.res=null;
+  const r=await NFAuth.api(`/api/jobs/${S.job}/interp?tag=${V.tag}`); if(r.ok){ const j=await r.json(); if(j.points.length) V.sess=j; }
+  renderVerify();
+}
+async function startLabeling(){
+  V.who=$("#vWho").value.trim(); if(!V.who){ $("#vMsg").innerHTML=note("warn",t("vNeedName")); return; }
+  if(!V.sess){ const r=await NFAuth.api(`/api/jobs/${S.job}/interp?tag=${V.tag}&n_per=${+$("#vN").value||50}`,{method:"POST"});
+    if(!r.ok){ $("#vMsg").innerHTML=note("bad",(await r.json()).detail); return; } V.sess=await r.json(); }
+  const mine=V.sess.labels[V.who]||{}; V.i=Math.max(0,V.sess.points.findIndex(p=>!mine[p.pid])); if(V.i<0) V.i=0;
+  // blind mode: hide all analysis layers, show post-fire false colour on satellite basemap
+  V.saved={...ON}; Object.keys(ON).forEach(k=>ON[k]=false); ON.post=true; ON.prov=true; S.blind=true;
+  if(S.period!==V.tag){ S.period=V.tag; } buildLayerPanel(); showPeriod();
+  $$("#layers .basem button")[1].click(); $("#labbar").classList.add("on"); $(".mapbox").scrollIntoView({behavior:"smooth",block:"start"});
+  gotoPoint(); document.addEventListener("keydown",labKeys); document.addEventListener("keyup",labKeysUp);
+}
+let labMarker=null;
+function gotoPoint(){
+  const P=V.sess.points, p=P[V.i], mine=V.sess.labels[V.who]||{}, cur=mine[p.pid]&&mine[p.pid].label, L2=t("lab");
+  const done=Object.keys(mine).length;
+  if(labMarker) map.removeLayer(labMarker);
+  labMarker=L.layerGroup([L.circle([p.lat,p.lon],{radius:30,color:"#00e5ff",weight:2.5,fill:false}),L.circle([p.lat,p.lon],{radius:120,color:"#00e5ff",weight:1,dashArray:"4 4",fill:false})]).addTo(map);
+  map.setView([p.lat,p.lon],16,{animate:true});
+  $("#labbar").innerHTML=`<div class="h"><b>${L2.title} · ${V.tag.replace("_"," ")} · ${V.who}</b><span>${L2.of(V.i+1,P.length)}</span></div>
+   <div class="lbar"><i style="width:${done/P.length*100}%"></i></div>
+   <div class="bt"><button class="b1 ${cur==="burned"?"sel":""}" data-l="burned">🔥 ${L2.b}<kbd>B</kbd></button><button class="b0 ${cur==="unburned"?"sel":""}" data-l="unburned">🌿 ${L2.u}<kbd>U</kbd></button><button class="b2 ${cur==="unsure"?"sel":""}" data-l="unsure">❓ ${L2.s}<kbd>S</kbd></button></div>
+   <div class="nav"><button id="lPrev">${L2.prev}</button><button id="lNext">${L2.next}</button><button id="lPre">${L2.pre} <kbd>P</kbd></button><span style="flex:1">${L2.help}</span><button id="lExit">${L2.exit} <kbd>Esc</kbd></button></div>`;
+  $$("#labbar .bt button").forEach(b=>b.onclick=()=>setLabel(b.dataset.l));
+  $("#lPrev").onclick=()=>{V.i=Math.max(0,V.i-1);gotoPoint();}; $("#lNext").onclick=()=>{V.i=Math.min(P.length-1,V.i+1);gotoPoint();};
+  $("#lPre").onmousedown=()=>preView(true); $("#lPre").onmouseup=$("#lPre").onmouseleave=()=>preView(false); $("#lExit").onclick=exitLabeling;
+}
+function preView(on){ ON.pre=on; ON.post=!on; showPeriod(); }
+async function setLabel(l){
+  const p=V.sess.points[V.i];
+  const r=await NFAuth.api(`/api/jobs/${S.job}/interp/label`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tag:V.tag,interpreter:V.who,pid:p.pid,label:l})});
+  if(!r.ok) return; (V.sess.labels[V.who]=V.sess.labels[V.who]||{})[p.pid]={label:l};
+  const mine=V.sess.labels[V.who], nxt=V.sess.points.findIndex((q,k)=>k>V.i&&!mine[q.pid]), any=V.sess.points.findIndex(q=>!mine[q.pid]);
+  if(any<0){ $("#labbar .h span").textContent=t("lab").done; exitLabeling(); calcResults(); return; }
+  V.i=nxt>=0?nxt:any; gotoPoint();
+}
+function labKeys(e){ if(e.target.tagName==="INPUT") return; const k=e.key.toLowerCase();
+  if(k==="b") setLabel("burned"); else if(k==="u") setLabel("unburned"); else if(k==="s") setLabel("unsure");
+  else if(k==="arrowright") $("#lNext").click(); else if(k==="arrowleft") $("#lPrev").click(); else if(k==="escape") exitLabeling();
+  else if(k==="p"&&!e.repeat) preView(true); }
+function labKeysUp(e){ if(e.key.toLowerCase()==="p") preView(false); }
+function exitLabeling(){
+  document.removeEventListener("keydown",labKeys); document.removeEventListener("keyup",labKeysUp);
+  $("#labbar").classList.remove("on"); if(labMarker){map.removeLayer(labMarker);labMarker=null;}
+  S.blind=false; if(V.saved) Object.assign(ON,V.saved); buildLayerPanel(); showPeriod(); renderVerify();
+}
+async function calcResults(){ const r=await NFAuth.api(`/api/jobs/${S.job}/interp/results?tag=${V.tag}`); V.res=await r.json();
+  const j=await (await NFAuth.api(`/api/jobs/${S.job}`)).json(); S.res.files=j.result.files||S.res.files; renderVerify(); renderFilesTab(); }
+function showResults(){
+  const R=V.res; if(!R||!R.interpreters) return; let h="";
+  for(const [w,x] of Object.entries(R.interpreters)){ const o=x.olofsson||{}, a=x.simple||{};
+    if(!a.n){ continue; }
+    h+=`<div class="acc-card" style="margin-top:12px"><h4><span>${t("rI")(w)} · n=${a.n}</span><span class="pill" style="background:${kColor(a.kappa)[1]};color:${kColor(a.kappa)[0]}">κ ${a.kappa.toFixed(2)} · F1 ${a.f1_burned.toFixed(2)}</span></h4>
+      <div class="est"><div>${t("rMap")}<b>${ua(o.mapped_burned_ha)}</b></div><div>${t("rEst")}<b>${ua(o.estimated_burned_ha)}</b></div><div>${t("rCi")}<b>${ua(o.ci95_ha)}</b></div></div>
+      <div style="font-size:13px">${t("rW")}: <b>${pct(o.overall_accuracy)}</b> · ${t("prod")}: <b>${pct(o.producer_acc_burned)}</b> · ${t("user")}: <b>${pct(o.user_acc_burned)}</b></div></div>`; }
+  if(R.agreement&&R.agreement.n) h+=note(R.agreement.kappa>.6?"ok":"warn",t("rAgree")(R.agreement.pair[0],R.agreement.pair[1],R.agreement.kappa.toFixed(2),pct(R.agreement.agreement)));
+  h+=`<div class="muted" style="font-size:12px;margin-top:8px">${t("rNote")}</div>`;
+  $("#vRes").innerHTML=h;
+}
+async function uploadField(f){
+  $("#fRes").innerHTML=note("info",t("vUp")); const fd=new FormData(); fd.append("tag",V.tag); fd.append("file",f);
+  const r=await NFAuth.api(`/api/jobs/${S.job}/field`,{method:"POST",body:fd}); const j=await r.json();
+  if(!r.ok){ $("#fRes").innerHTML=note("bad",j.detail); return; }
+  V.field=j; showField(); const k=await (await NFAuth.api(`/api/jobs/${S.job}`)).json(); S.res.files=k.result.files||S.res.files; renderFilesTab();
+}
+function showField(){
+  const j=V.field, a=j.accuracy||{};
+  $("#fRes").innerHTML=note("ok",t("vFieldRes")(j.n_used,j.n_total,j.n_outside_area,j.n_outside_period))+
+    (a.n?`<div class="acc-card" style="margin-top:10px"><h4><span>n=${a.n}</span><span class="pill" style="background:${kColor(a.kappa)[1]};color:${kColor(a.kappa)[0]}">κ ${a.kappa.toFixed(2)} · F1 ${a.f1_burned.toFixed(2)}</span></h4>
+     <div style="font-size:13px">${t("oa")}: <b>${pct(a.overall_accuracy)}</b> · ${t("prod")}: <b>${pct(a.producer_acc_burned)}</b> · ${t("user")}: <b>${pct(a.user_acc_burned)}</b></div></div>`:"");
+  if(V.fieldLayer) map.removeLayer(V.fieldLayer);
+  V.fieldLayer=L.layerGroup(j.points.map(([la,lo,ref,mp])=>L.circleMarker([la,lo],{radius:6,weight:3,color:ref<0||mp<0?"#888":(ref===mp?"#16a34a":"#dc2626"),fillColor:ref===1?"#f97316":"#ffffff",fillOpacity:1})
+    .bindTooltip(`${t("lField")}: ${ref===1?t("burned"):ref===0?t("unburned"):"?"} · ${mp<0?"-":(ref===mp?t("fOk"):t("fBad"))}`))).addTo(map);
+}
+try{ V.who=localStorage.getItem("nf_who")||""; }catch(e){}
+
+
+/* ======================= field plots on the main map ======================= */
+const FP={layer:null,n:0,data:null,pinning:false};
+const stColor={burned:"#dc2626",active:"#f97316",unburned:"#16a34a"};
+async function loadPlots(){
+  const sb=NFAuth.sb; if(!sb) return;
+  const {data,error}=await sb.from("field_plots").select("*").is("deleted_at",null).order("observed_at",{ascending:false}).limit(20000);
+  if(error) return;
+  FP.rows=data; FP.n=data.length;
+  FP.data={type:"FeatureCollection",features:data.map(r=>({type:"Feature",geometry:{type:"Point",coordinates:[r.lon,r.lat]},properties:r}))};
+  if(FP.layer) map.removeLayer(FP.layer);
+  FP.layer=L.geoJSON(FP.data,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:7,weight:2,color:"#fff",fillColor:stColor[f.properties.status]||"#888",fillOpacity:1}),
+    onEachFeature:(f,l)=>{ l.bindPopup(plotPopup(f.properties),{maxWidth:280}); l.on("popupopen",async e=>{
+      const ph=f.properties.photos||[]; if(!ph.length) return;
+      const {data:u}=await sb.storage.from("field-photos").createSignedUrls(ph,3600);
+      const box=e.popup.getElement().querySelector(".phs"); if(box&&u) box.innerHTML=u.map(x=>`<img src="${x.signedUrl}" onclick="bigImg(this.src)">`).join(""); }); }});
+  if(ON.plots&&!S.blind) FP.layer.addTo(map); buildLayerPanel();
+}
+function dl(name,text,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); }
+$("#expGjP").onclick=()=>FP.data&&dl("field_plots.geojson",JSON.stringify(FP.data),"application/geo+json");
+$("#expCsvP").onclick=()=>{ if(!FP.rows||!FP.rows.length) return; const k=Object.keys(FP.rows[0]);
+  dl("field_plots.csv","\ufeff"+[k.join(","),...FP.rows.map(r=>k.map(c=>`"${String(Array.isArray(r[c])?r[c].join(";"):(r[c]??"")).replace(/"/g,'""')}"`).join(","))].join("\n"),"text/csv"); };
+function plotPopup(p){
+  const s=p.status, x=t("st")[s]||s, ph=(p.photos||[]).length?"…":"";
+  return `<div class="fpop"><span class="st" style="background:${stColor[s]}22;color:${stColor[s]}">${x}</span> · ${String(p.observed_at||"").replace("T"," ").slice(0,16)}
+   ${p.severity?`<br>${t("pSev")}: <b>${t("sv")[p.severity]||p.severity}</b>`:""}${p.fire_type?` · ${t("ft")[p.fire_type]||p.fire_type}`:""}${p.area_rai?` · ${p.area_rai} ${t("uRai")}`:""}
+   <br>${t("pBy")}: ${p.officer||"-"}${p.agency?` (${p.agency})`:""} · <span class="muted">${(t("pSrc")[p.source]||p.source||"")}${p.gps_accuracy_m?` ±${p.gps_accuracy_m} m`:""}</span>
+   ${p.note?`<br><i>${p.note}</i>`:""}<div class="phs">${ph}</div></div>`;
+}
+window.bigImg=src=>{ $("#imgBig").src=src; $("#imgModal").classList.add("on"); };
+$("#imgModal").onclick=()=>$("#imgModal").classList.remove("on");
+const _showPeriod=showPeriod;
+showPeriod=function(){ _showPeriod(); if(FP.layer){ ON.plots&&!S.blind?FP.layer.addTo(map):map.removeLayer(FP.layer); } };
+// pin-drop mode
+$("#pinBtn").onclick=()=>setPin(!FP.pinning);
+function setPin(on){ FP.pinning=on; $("#pinBtn").classList.toggle("on",on); map.getContainer().classList.toggle("pinning",on); if(on) $("#hint").innerHTML=t("pinOn"); else $("#hint").innerHTML=t("hint"); }
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&FP.pinning) setPin(false); });
+map.on("click",e=>{ if(!FP.pinning) return; setPin(false);
+  $("#pinFrame").src=`/field?embed=1&lat=${e.latlng.lat.toFixed(6)}&lon=${e.latlng.lng.toFixed(6)}`; $("#pinModal").classList.add("on"); });
+$("#pinClose").onclick=()=>{ $("#pinModal").classList.remove("on"); $("#pinFrame").src="about:blank"; };
+window.addEventListener("message",e=>{ if(e.data&&e.data.type==="plot-saved"){ $("#pinClose").click(); loadPlots(); if(V.tag&&S.job) autoField(); } });
+// field app modal + QR
+$("#appBtn").onclick=()=>{ const u=location.origin+"/field"; $("#appUrl").textContent=u; $("#qr").innerHTML="";
+  if(window.QRCode) new QRCode($("#qr"),{text:u,width:180,height:180}); $("#appModal").classList.add("on"); };
+$("#appClose").onclick=()=>$("#appModal").classList.remove("on");
+// automatic link with the selected period
+async function autoField(){
+  if(!S.job||!V.tag) return; const r=await NFAuth.api(`/api/jobs/${S.job}/field_db?tag=${V.tag}`,{method:"POST"}); if(!r.ok) return;
+  V.db=await r.json(); renderDb();
+}
+function renderDb(){
+  const j=V.db, el=$("#dbRes"); if(!el||!j) return; const a=j.accuracy||{};
+  el.innerHTML=`<div class="muted" style="font-size:12.5px">${t("vDbD")(j.window[0],j.window[1])}</div>`+
+   (j.n_total?note("ok",t("vFieldRes")(j.n_used,j.n_total,j.n_outside_area||0,j.n_outside_period||0))+(a.n?`<div class="acc-card" style="margin-top:8px"><h4><span>n=${a.n}</span><span class="pill" style="background:${kColor(a.kappa)[1]};color:${kColor(a.kappa)[0]}">κ ${a.kappa.toFixed(2)} · F1 ${a.f1_burned.toFixed(2)}</span></h4>
+   <div style="font-size:13px">${t("oa")}: <b>${pct(a.overall_accuracy)}</b> · ${t("prod")}: <b>${pct(a.producer_acc_burned)}</b> · ${t("user")}: <b>${pct(a.user_acc_burned)}</b></div></div>`:""):note("info",t("vDbNone")))+
+   `<button class="btn" style="margin-top:8px" id="dbRun">${t("vDbRun")}</button>`;
+  $("#dbRun").onclick=autoField;
+}
+
+/* ======================= users (admin) ======================= */
+async function openUsers(){
+  const sb=NFAuth.sb; const {data}=await sb.from("profiles").select("*").order("created_at",{ascending:false});
+  const ro=t("roleOpt");
+  $("#usersBody").innerHTML=`<table><tr><th class="l">${t("uName")}</th><th class="l">${t("uMail")}</th><th class="l">${t("uAg")}</th><th class="l">${t("uRole")}</th><th>${t("uOk")}</th><th>${t("uSince")}</th></tr>${
+    (data||[]).map(u=>`<tr data-u="${u.id}"><td class="l">${u.full_name||"-"}</td><td class="l">${u.email||""}</td><td class="l">${u.agency||""}</td>
+      <td class="l"><select class="uR">${Object.keys(ro).map(r=>`<option value="${r}" ${u.role===r?"selected":""}>${ro[r]}</option>`).join("")}</select></td>
+      <td><input type="checkbox" class="uA" ${u.approved?"checked":""}></td><td>${String(u.created_at).slice(0,10)}</td></tr>`).join("")}</table>`;
+  $$("#usersBody tr[data-u]").forEach(tr=>{ const save=async()=>{ const {error}=await sb.rpc("admin_set_user",{uid:tr.dataset.u,new_role:tr.querySelector(".uR").value,new_approved:tr.querySelector(".uA").checked});
+      tr.style.background=error?"#fee2e2":"#ecfdf3"; setTimeout(()=>tr.style.background="",900); };
+    tr.querySelector(".uR").onchange=save; tr.querySelector(".uA").onchange=save; });
+  $("#usersModal").classList.add("on");
+}
+$("#usersBtn").onclick=openUsers; $("#usersClose").onclick=()=>$("#usersModal").classList.remove("on");
+
+/* ======================= init ======================= */
+NFAuth.init({roles:["researcher","admin"]}).then(({profile})=>{
+  NFAuth.chip($("#userChip"));
+  if(profile.role==="admin"&&!profile.local) $("#usersBtn").hidden=false;
+  if(!V.who) V.who=profile.full_name||"";
+  fetch("/api/meta").then(r=>r.json()).then(m=>{META=m; fillYears(); applyLang(); loadProvinces(); loadPlots();});
+});
+</script>
+</body>
+</html>

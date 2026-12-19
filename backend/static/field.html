@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a221d">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>NorthFire Field</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/auth.js"></script>
+<style>
+:root{--bg:#f3efe8;--panel:#fffdfa;--ink:#201a16;--muted:#6e635a;--line:#e6ded2;--ember:#c2410c;--ember2:#ea580c;--night:#2a221d;--ok:#15803d;--okbg:#ecfdf3;--warn:#b45309;--warnbg:#fff7e6;--bad:#b91c1c;--badbg:#fef2f2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;padding-bottom:96px}
+header{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--night);color:#fff}
+.logo{width:32px;height:32px;border-radius:9px;background:radial-gradient(circle at 30% 30%,#fbbf24,#ea580c 55%,#9a3412);display:grid;place-items:center;font-weight:700;font-size:13px}
+header b{font-size:16px}header small{display:block;color:#cfc5bb;font-size:11.5px;line-height:1.2}
+.sp{flex:1}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#ffffff1f}
+.badge.off{background:#b45309}
+.ib{border:0;background:#ffffff1f;color:#fff;border-radius:9px;padding:6px 10px;font:inherit;font-size:13px}
+main{padding:12px;max-width:640px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:15.5px;display:flex;align-items:center;gap:8px}
+.card h2 i{font-style:normal;background:var(--ember);color:#fff;border-radius:7px;width:22px;height:22px;display:grid;place-items:center;font-size:12px}
+.big{width:100%;padding:14px;border-radius:14px;border:0;background:linear-gradient(120deg,var(--ember2),var(--ember));color:#fff;font:inherit;font-weight:700;font-size:16px}
+.sec{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:600}
+#mini{height:220px;border-radius:12px;margin-top:10px;border:1px solid var(--line)}
+.coords{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px}
+.acc{font-weight:600;padding:2px 8px;border-radius:99px;font-size:12px}
+.acc.g{background:var(--okbg);color:var(--ok)}.acc.m{background:var(--warnbg);color:var(--warn)}.acc.b{background:var(--badbg);color:var(--bad)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label.l{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 5px;font-weight:500}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;font:inherit;background:#fff}
+textarea{min-height:76px;resize:vertical}
+.opts{display:grid;gap:8px}
+.opts.c3{grid-template-columns:repeat(3,1fr)}.opts.c4{grid-template-columns:repeat(2,1fr)}
+.opt{border:2px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;background:#fff;font-weight:600;font-size:13.5px;user-select:none}
+.opt small{display:block;font-weight:400;color:var(--muted);font-size:11px;line-height:1.3}
+.opt.on{border-color:var(--ember);background:#fff4ea;color:var(--ember)}
+.opt.burn.on{border-color:#dc2626;background:#fee2e2;color:#991b1b}
+.opt.act.on{border-color:#ea580c;background:#ffedd5;color:#9a3412}
+.opt.unb.on{border-color:#16a34a;background:#dcfce7;color:#166534}
+.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ph div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#eee}
+.ph img{width:100%;height:100%;object-fit:cover}
+.ph span{position:absolute;top:4px;right:4px;background:#000a;color:#fff;border-radius:99px;width:24px;height:24px;display:grid;place-items:center;font-size:13px}
+.note{border-radius:12px;padding:9px 12px;font-size:13px;margin-top:8px}
+.note.ok{background:var(--okbg);color:#14532d}.note.warn{background:var(--warnbg);color:#7c2d12}.note.bad{background:var(--badbg);color:#7f1d1d}.note.info{background:#eef4ff;color:#1e3a8a}
+.save{position:fixed;left:0;right:0;bottom:0;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));background:linear-gradient(#f3efe800,#f3efe8 30%);z-index:900}
+.save .big{max-width:640px;display:block;margin:0 auto;box-shadow:0 6px 20px #c2410c55}
+.list .it{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.list .it:last-child{border-bottom:0}
+.list img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eee}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.sheet{position:fixed;inset:0;background:#0007;z-index:2000;display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet>div{background:var(--panel);width:100%;max-width:640px;margin:0 auto;border-radius:18px 18px 0 0;padding:18px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:var(--night);color:#fff;padding:10px 16px;border-radius:12px;z-index:3000;font-size:14px;display:none}
+body.embed header,body.embed .hideEmbed{display:none}
+body.embed{padding-bottom:80px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">NF</div>
+  <div><b>NorthFire Field</b><small data-i="sub"></small></div>
+  <div class="sp"></div>
+  <span class="badge" id="net"></span>
+  <button class="ib" id="setBtn">⚙︎</button>
+</header>
+
+<main>
+  <div class="note warn" id="editBanner" style="display:none;margin:0 0 12px"></div>
+  <div class="card">
+    <h2><i>1</i><span data-i="locT"></span></h2>
+    <button class="big" id="gpsBtn" data-i="gps"></button>
+    <div class="coords"><span id="coordTxt" class="muted">–</span><span id="accTxt"></span></div>
+    <div id="mini"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px" data-i="drag"></div>
+    <details style="margin-top:8px"><summary style="font-size:13px" data-i="manual"></summary>
+      <div class="row"><div><label class="l">Latitude</label><input id="lat" inputmode="decimal"></div><div><label class="l">Longitude</label><input id="lon" inputmode="decimal"></div></div>
+    </details>
+    <div id="locNote"></div>
+  </div>
+
+  <div class="card">
+    <h2><i>2</i><span data-i="phT"></span></h2>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="gal" accept="image/*" multiple hidden>
+    <div class="row"><button class="sec" id="camBtn" data-i="cam"></button><button class="sec" id="galBtn" data-i="gal"></button></div>
+    <div class="ph" id="ph"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px" data-i="phH"></div>
+  </div>
+
+  <div class="card">
+    <h2><i>3</i><span data-i="obT"></span></h2>
+    <label class="l" data-i="stL"></label>
+    <div class="opts c3" id="status">
+      <div class="opt burn" data-v="burned"><span data-i="sB"></span><small data-i="sBd"></small></div>
+      <div class="opt act" data-v="active"><span data-i="sA"></span><small data-i="sAd"></small></div>
+      <div class="opt unb" data-v="unburned"><span data-i="sU"></span><small data-i="sUd"></small></div>
+    </div>
+    <div id="burnBox">
+      <label class="l" data-i="svL"></label>
+      <div class="opts c4" id="severity">
+        <div class="opt" data-v="low"><span data-i="v1"></span><small data-i="v1d"></small></div>
+        <div class="opt" data-v="moderate"><span data-i="v2"></span><small data-i="v2d"></small></div>
+        <div class="opt" data-v="high"><span data-i="v3"></span><small data-i="v3d"></small></div>
+        <div class="opt" data-v="unknown"><span data-i="v0"></span><small></small></div>
+      </div>
+      <label class="l" data-i="ftL"></label>
+      <div class="opts c4" id="fire_type">
+        <div class="opt" data-v="surface" data-i="f1"></div><div class="opt" data-v="crown" data-i="f2"></div>
+        <div class="opt" data-v="ground" data-i="f3"></div><div class="opt" data-v="unknown" data-i="v0"></div>
+      </div>
+      <div class="row">
+        <div><label class="l" data-i="arL"></label><input id="area_rai" type="number" inputmode="decimal" min="0" step="0.5"></div>
+        <div><label class="l" data-i="fuL"></label><select id="fuel"><option value=""></option><option value="litter" data-i="fu1"></option><option value="grass" data-i="fu2"></option><option value="crop_residue" data-i="fu3"></option><option value="shrub" data-i="fu4"></option><option value="other" data-i="fu5"></option></select></div>
+      </div>
+    </div>
+    <label class="l" data-i="luL"></label>
+    <div class="opts c3" id="land_use">
+      <div class="opt" data-v="forest" data-i="lu1"></div><div class="opt" data-v="agriculture" data-i="lu2"></div><div class="opt" data-v="other" data-i="lu3"></div>
+    </div>
+    <label class="l" data-i="dtL"></label><input id="observed_at" type="datetime-local">
+    <label class="l" data-i="ntL"></label><textarea id="note"></textarea>
+  </div>
+
+  <div class="card hideEmbed">
+    <h2><span data-i="myT"></span><span class="sp"></span><button class="ib" style="background:var(--ember)" id="syncBtn" data-i="sync"></button></h2>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+
+<div class="save"><button class="big" id="saveBtn" data-i="save"></button></div>
+
+<div class="sheet" id="sheet"><div>
+  <h3 style="margin:0 0 6px" data-i="setT"></h3>
+  <div id="who" style="font-size:14px;margin:6px 0 4px"></div>
+  <div style="font-size:12.5px;color:var(--muted)" data-i="setD"></div>
+  <label class="l">Language / ภาษา</label>
+  <div class="opts c3" id="langSel"><div class="opt" data-v="th">ไทย</div><div class="opt" data-v="en">English</div></div>
+  <button class="big" style="margin-top:14px" id="setSave" data-i="ok"></button>
+  <button class="sec" style="margin-top:8px" id="outBtn" data-i="signOut"></button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const I={th:{sub:"บันทึกข้อมูลไฟป่าภาคสนาม",locT:"ตำแหน่ง",gps:"📍 ใช้ตำแหน่งปัจจุบัน (GPS)",drag:"ลากหมุดเพื่อปรับตำแหน่งให้ตรงจุดที่สำรวจ",manual:"กรอกพิกัดเอง",
+ phT:"ภาพถ่าย",cam:"📷 ถ่ายรูป",gal:"🖼️ เลือกจากคลัง",phH:"สูงสุด 6 รูป · ระบบย่อขนาดให้อัตโนมัติ · ถ้ายังไม่มีพิกัด ระบบอ่านพิกัดจากรูปให้",
+ obT:"ข้อมูลที่พบ",stL:"สถานะพื้นที่ *",sB:"ไหม้แล้ว",sBd:"มีรอยไหม้",sA:"กำลังไหม้",sAd:"พบไฟ/ควัน",sU:"ไม่ไหม้",sUd:"จุดเทียบ",
+ svL:"ความรุนแรงที่เห็น",v1:"ต่ำ",v1d:"ไหม้แค่ใบไม้แห้ง ต้นไม้ไม่เสียหาย",v2:"ปานกลาง",v2d:"ไม้พุ่มไหม้ ลำต้นมีรอยดำ",v3:"สูง",v3d:"เรือนยอดไหม้ ดินเปลือย",v0:"ไม่ทราบ",
+ ftL:"ลักษณะไฟ",f1:"ไฟผิวดิน",f2:"ไฟเรือนยอด",f3:"ไฟใต้ดิน",arL:"พื้นที่ไหม้โดยประมาณ (ไร่)",fuL:"เชื้อเพลิงหลัก",fu1:"ใบไม้แห้ง",fu2:"หญ้า",fu3:"เศษวัสดุเกษตร",fu4:"ไม้พุ่ม",fu5:"อื่นๆ",
+ luL:"การใช้ที่ดิน",lu1:"ป่า",lu2:"เกษตร",lu3:"อื่นๆ",dtL:"วันเวลาที่สำรวจ",ntL:"บันทึกเพิ่มเติม",
+ myT:"รายการของฉัน",sync:"⟳ ส่งข้อมูล",save:"บันทึกจุดนี้",setT:"ตั้งค่าผู้สำรวจ",setD:"บันทึกไว้ในเครื่องนี้ ใช้กับทุกจุด",ofL:"ชื่อผู้สำรวจ *",agL:"หน่วยงาน",pinL:"รหัสทีม (ถ้าผู้ดูแลกำหนด)",ok:"บันทึก",
+ on:"ออนไลน์",off:"ออฟไลน์",pend:(n)=>`รอส่ง ${n}`,gpsWait:"กำลังหาตำแหน่ง…",gpsSec:"GPS ใช้ได้เฉพาะผ่าน https หรือ localhost · ให้ผู้ดูแลเปิดลิงก์ https หรือกรอกพิกัดเอง",
+ gpsErr:"หาตำแหน่งไม่ได้ ตรวจว่าอนุญาตให้เข้าถึงตำแหน่งแล้ว หรือกรอกพิกัดเอง",exif:"ใช้พิกัดจากรูปถ่ายแล้ว",accG:"แม่นยำดี",accM:"พอใช้",accB:"คลาดเคลื่อนมาก",
+ needLoc:"ยังไม่มีพิกัด",needSt:"เลือกสถานะพื้นที่",needOf:"ตั้งชื่อผู้สำรวจก่อน",saved:"บันทึกและส่งแล้ว ✓",queued:"ไม่มีสัญญาณ: เก็บไว้ในเครื่อง จะส่งอัตโนมัติเมื่อมีเน็ต",
+ sent:"ส่งแล้ว",wait:"รอส่ง",empty:"ยังไม่มีรายการ",pinBad:"ไม่มีสิทธิ์ส่งข้อมูล",
+ setD:"ชื่อและหน่วยงานมาจากบัญชีผู้ใช้ จะบันทึกไว้กับทุกจุด",signOut:"ออกจากระบบ",ok:"ปิด",edit:"แก้ไข",del:"ลบ",delQ:"ลบจุดนี้? (ระบบเก็บประวัติไว้ ผู้ดูแลกู้คืนได้)",
+ editing:(d)=>`กำลังแก้ไขจุดวันที่ ${d}`,cancel:"ยกเลิกการแก้ไข",updated:"บันทึกการแก้ไขแล้ว ✓",deleted:"ลบแล้ว",onlineOnly:"แก้ไขหรือลบได้เมื่อมีสัญญาณเน็ต",update:"บันทึกการแก้ไข"},
+en:{sub:"Wildfire field survey",locT:"Location",gps:"📍 Use current location (GPS)",drag:"Drag the pin to the exact surveyed spot",manual:"Enter coordinates manually",
+ phT:"Photos",cam:"📷 Take photo",gal:"🖼️ From gallery",phH:"Up to 6 photos · resized automatically · location is read from the photo if missing",
+ obT:"Observation",stL:"Site status *",sB:"Burned",sBd:"burn scar",sA:"Burning",sAd:"fire/smoke",sU:"Unburned",sUd:"control",
+ svL:"Visible severity",v1:"Low",v1d:"litter only, trees intact",v2:"Moderate",v2d:"shrubs burned, charred stems",v3:"High",v3d:"crowns burned, bare soil",v0:"Unknown",
+ ftL:"Fire type",f1:"Surface",f2:"Crown",f3:"Ground",arL:"Burned area estimate (rai)",fuL:"Main fuel",fu1:"Leaf litter",fu2:"Grass",fu3:"Crop residue",fu4:"Shrubs",fu5:"Other",
+ luL:"Land use",lu1:"Forest",lu2:"Agriculture",lu3:"Other",dtL:"Survey date/time",ntL:"Notes",
+ myT:"My records",sync:"⟳ Sync",save:"Save this point",setT:"Surveyor settings",setD:"Stored on this device and used for every point",ofL:"Surveyor name *",agL:"Agency",pinL:"Team PIN (if set by admin)",ok:"Save",
+ on:"Online",off:"Offline",pend:(n)=>`${n} pending`,gpsWait:"Locating…",gpsSec:"GPS needs https or localhost · ask the admin for the https link, or enter coordinates",
+ gpsErr:"Location unavailable. Allow location access or enter coordinates",exif:"Location taken from the photo",accG:"good",accM:"fair",accB:"poor",
+ needLoc:"No location yet",needSt:"Choose a site status",needOf:"Set the surveyor name first",saved:"Saved and sent ✓",queued:"No signal: stored on this device, will be sent automatically",
+ sent:"sent",wait:"pending",empty:"No records yet",pinBad:"Not allowed to submit",
+ setD:"Name and agency come from your account and are stored with every point",signOut:"Sign out",ok:"Close",edit:"Edit",del:"Delete",delQ:"Delete this point? (history is kept; an admin can restore it)",
+ editing:(d)=>`Editing the point from ${d}`,cancel:"Cancel editing",updated:"Changes saved ✓",deleted:"Deleted",onlineOnly:"Editing or deleting needs a connection",update:"Save changes"}};
+const Q=new URLSearchParams(location.search), EMBED=Q.get("embed")==="1";
+let LANG=localStorage.getItem("nf_lang")||"th"; const t=k=>I[LANG][k];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const F={lat:null,lon:null,acc:null,photos:[],status:"",severity:"",fire_type:"",land_use:""};
+
+if(EMBED) document.body.classList.add("embed");
+
+function applyLang(){ $$("[data-i]").forEach(e=>{const v=t(e.dataset.i); if(typeof v==="string") e.textContent=v;}); $$("#langSel .opt").forEach(o=>o.classList.toggle("on",o.dataset.v===LANG)); net(); renderList(); }
+function toast(m,ms=2600){ const e=$("#toast"); e.textContent=m; e.style.display="block"; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display="none",ms); }
+function note(id,k,m){ $(id).innerHTML=m?`<div class="note ${k}">${m}</div>`:""; }
+
+/* ---------- map + location ---------- */
+const mini=L.map("mini",{zoomControl:false,attributionControl:false}).setView([18.9,99.9],8);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19}).addTo(mini);
+const pin=L.marker([18.9,99.9],{draggable:true}); pin.on("dragend",()=>{const p=pin.getLatLng(); setLoc(p.lat,p.lng,null,"drag");});
+mini.on("click",e=>setLoc(e.latlng.lat,e.latlng.lng,null,"tap"));
+function setLoc(lat,lon,acc,src){
+  F.lat=+(+lat).toFixed(6); F.lon=+(+lon).toFixed(6); if(acc!=null) F.acc=Math.round(acc); else if(src!=="gps") F.acc=null;
+  F.src=src; $("#lat").value=F.lat; $("#lon").value=F.lon;
+  $("#coordTxt").textContent=`${F.lat}, ${F.lon}`;
+  const a=F.acc; $("#accTxt").innerHTML=a==null?"":`<span class="acc ${a<=15?"g":a<=50?"m":"b"}">±${a} m · ${a<=15?t("accG"):a<=50?t("accM"):t("accB")}</span>`;
+  pin.setLatLng([F.lat,F.lon]).addTo(mini); mini.setView([F.lat,F.lon],Math.max(mini.getZoom(),16));
+}
+["#lat","#lon"].forEach(s=>$(s).onchange=()=>{ if($("#lat").value&&$("#lon").value) setLoc($("#lat").value,$("#lon").value,null,"manual"); });
+let watch=null;
+$("#gpsBtn").onclick=()=>{
+  if(!window.isSecureContext){ note("#locNote","warn",t("gpsSec")); return; }
+  if(!navigator.geolocation){ note("#locNote","bad",t("gpsErr")); return; }
+  $("#gpsBtn").textContent=t("gpsWait"); note("#locNote","",""); let best=1e9;
+  if(watch!=null) navigator.geolocation.clearWatch(watch);
+  watch=navigator.geolocation.watchPosition(p=>{ if(p.coords.accuracy<best){ best=p.coords.accuracy; setLoc(p.coords.latitude,p.coords.longitude,p.coords.accuracy,"gps"); }
+      if(best<=10){ navigator.geolocation.clearWatch(watch); watch=null; } $("#gpsBtn").textContent=t("gps"); },
+    ()=>{ note("#locNote","bad",t("gpsErr")); $("#gpsBtn").textContent=t("gps"); },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  setTimeout(()=>{ if(watch!=null){ navigator.geolocation.clearWatch(watch); watch=null; } },30000);
+};
+
+/* ---------- photos ---------- */
+$("#camBtn").onclick=()=>$("#cam").click(); $("#galBtn").onclick=()=>$("#gal").click();
+["#cam","#gal"].forEach(s=>$(s).onchange=e=>addPhotos([...e.target.files]));
+async function shrink(file){
+  const img=await createImageBitmap(file); const k=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=document.createElement("canvas"); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(r,"image/jpeg",0.82));
+}
+async function addPhotos(files){
+  for(const f of files){ if(F.photos.length>=6) break;
+    try{ if(window.exifr){ const ex=await exifr.parse(f,{gps:true,pick:["DateTimeOriginal","latitude","longitude"]}).catch(()=>null);
+        if(ex&&ex.latitude&&F.lat==null){ setLoc(ex.latitude,ex.longitude,null,"exif"); note("#locNote","ok",t("exif")); }
+        if(ex&&ex.DateTimeOriginal&&!F._dtSet){ const d=new Date(ex.DateTimeOriginal); $("#observed_at").value=localIso(d); } } }catch(e){}
+    F.photos.push(await shrink(f)); }
+  renderPhotos();
+}
+function renderPhotos(){ $("#ph").innerHTML=F.photos.map((b,i)=>`<div><img src="${URL.createObjectURL(b)}"><span data-k="${i}">✕</span></div>`).join("");
+  $$("#ph span").forEach(x=>x.onclick=()=>{F.photos.splice(+x.dataset.k,1);renderPhotos();}); }
+
+/* ---------- options ---------- */
+["status","severity","fire_type","land_use"].forEach(id=>$$(`#${id} .opt`).forEach(o=>o.onclick=()=>{
+  F[id]=F[id]===o.dataset.v?"":o.dataset.v; $$(`#${id} .opt`).forEach(x=>x.classList.toggle("on",x.dataset.v===F[id]));
+  if(id==="status") $("#burnBox").style.display=F.status==="unburned"?"none":"block"; }));
+const localIso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+$("#observed_at").value=localIso(new Date()); $("#observed_at").onchange=()=>F._dtSet=true;
+
+/* ---------- offline queue (IndexedDB) ---------- */
+const idb=new Promise((res,rej)=>{ const r=indexedDB.open("northfire-field",1); r.onupgradeneeded=()=>r.result.createObjectStore("q",{keyPath:"id"}); r.onsuccess=()=>res(r.result); r.onerror=rej; });
+async function st(mode){ return (await idb).transaction("q",mode).objectStore("q"); }
+const qPut=async v=>new Promise(async r=>{ const s=await st("readwrite"); s.put(v).onsuccess=r; });
+const qAll=async()=>new Promise(async r=>{ const s=await st("readonly"); const q=s.getAll(); q.onsuccess=()=>r(q.result); });
+const qDel=async id=>new Promise(async r=>{ const s=await st("readwrite"); s.delete(id).onsuccess=r; });
+async function send(rec){
+  const sb=NFAuth.sb; if(!sb) throw new Error("no supabase");
+  const {data:{session}}=await sb.auth.getSession(); if(!session) throw new Error("auth");
+  const uid=session.user.id, names=[...(rec.keepPhotos||[])];
+  for(let i=0;i<(rec.photos||[]).length;i++){
+    const path=`${uid}/${rec.id}_${Date.now()}_${i}.jpg`;
+    const {error}=await sb.storage.from("field-photos").upload(path,rec.photos[i],{contentType:"image/jpeg",upsert:true});
+    if(error) throw error; names.push(path);
+  }
+  const {photos,keepPhotos,created,sent,editId,...data}=rec;
+  data.photos=names; data.observed_at=new Date(rec.observed_at).toISOString();
+  if(rec.editId){ const {error}=await sb.from("field_plots").update({...data,id:undefined,source:undefined,device:undefined,officer:undefined,agency:undefined}).eq("id",rec.editId); if(error) throw error; }
+  else { const {error}=await sb.from("field_plots").upsert({...data,user_id:uid},{onConflict:"id",ignoreDuplicates:true}); if(error) throw error; }
+  return true;
+}
+let syncing=false;
+async function sync(){ if(syncing||!navigator.onLine) return; syncing=true;
+  for(const rec of await qAll()){ if(rec.sent) continue; try{ await send(rec); await qDel(rec.id); }catch(e){ if(e.message==="auth") break; } }
+  syncing=false; net(); loadMine(); }
+async function net(){ const p=(await qAll()).filter(r=>!r.sent).length; const e=$("#net");
+  e.textContent=(navigator.onLine?t("on"):t("off"))+(p?` · ${t("pend")(p)}`:""); e.classList.toggle("off",!navigator.onLine||p>0); }
+window.addEventListener("online",sync); window.addEventListener("offline",net); $("#syncBtn").onclick=sync;
+let MINE=[];
+async function loadMine(){
+  const sb=NFAuth.sb; if(!sb||!navigator.onLine) return;
+  const {data:{session}}=await sb.auth.getSession(); if(!session) return;
+  const {data}=await sb.from("field_plots").select("*").eq("user_id",session.user.id).is("deleted_at",null).order("observed_at",{ascending:false}).limit(50);
+  MINE=data||[];
+  const paths=MINE.map(r=>r.photos&&r.photos[0]).filter(Boolean);
+  if(paths.length){ const {data:u}=await sb.storage.from("field-photos").createSignedUrls(paths,3600); const m={}; (u||[]).forEach(x=>m[x.path]=x.signedUrl); MINE.forEach(r=>r._thumb=m[r.photos[0]]); }
+  renderList();
+}
+async function renderList(){
+  const pend=(await qAll()).filter(r=>!r.sent);
+  const it=(r,thumb,badge,btns)=>`<div class="it">${thumb?`<img src="${thumb}">`:`<img>`}
+    <div style="flex:1"><b>${{burned:t("sB"),active:t("sA"),unburned:t("sU")}[r.status]}</b> · ${String(r.observed_at).replace("T"," ").slice(0,16)}<br><span style="color:var(--muted)">${(+r.lat).toFixed(5)}, ${(+r.lon).toFixed(5)}</span></div>${badge}${btns}</div>`;
+  const html=pend.map(r=>it(r,r.photos&&r.photos[0]?URL.createObjectURL(r.photos[0]):"",`<span class="dot" style="background:#f59e0b"></span><span style="font-size:12px">${t("wait")}</span>`,""))
+    .concat(MINE.map(r=>it(r,r._thumb,"",`<button class="ib" style="background:#f1ebe3;color:var(--ink)" data-e="${r.id}">${t("edit")}</button><button class="ib" style="background:#fee2e2;color:#991b1b" data-d="${r.id}">${t("del")}</button>`)));
+  $("#list").innerHTML=html.length?html.join(""):`<div style="color:var(--muted)">${t("empty")}</div>`;
+  $$("#list [data-e]").forEach(b=>b.onclick=()=>startEdit(MINE.find(r=>r.id===b.dataset.e)));
+  $$("#list [data-d]").forEach(b=>b.onclick=()=>delRec(b.dataset.d));
+}
+function startEdit(r){
+  if(!navigator.onLine){ toast(t("onlineOnly")); return; }
+  F.editId=r.id; F.keepPhotos=r.photos||[];
+  setLoc(r.lat,r.lon,r.gps_accuracy_m,"edit");
+  ["status","severity","fire_type","land_use"].forEach(id=>{ F[id]=r[id]||""; $$(`#${id} .opt`).forEach(x=>x.classList.toggle("on",x.dataset.v===F[id])); });
+  $("#burnBox").style.display=F.status==="unburned"?"none":"block";
+  $("#fuel").value=r.fuel||""; $("#area_rai").value=r.area_rai??""; $("#note").value=r.note||"";
+  $("#observed_at").value=localIso(new Date(r.observed_at)); F._dtSet=true;
+  $("#editBanner").style.display="block"; $("#editBanner").innerHTML=`${t("editing")(String(r.observed_at).slice(0,10))} · <a href="#" id="cancelEdit">${t("cancel")}</a>`;
+  $("#cancelEdit").onclick=e=>{e.preventDefault(); resetForm();};
+  $("#saveBtn").textContent=t("update"); window.scrollTo({top:0,behavior:"smooth"});
+}
+async function delRec(id){
+  if(!navigator.onLine){ toast(t("onlineOnly")); return; } if(!confirm(t("delQ"))) return;
+  const {error}=await NFAuth.sb.from("field_plots").update({deleted_at:new Date().toISOString()}).eq("id",id);
+  if(error){ toast(error.message); return; } toast(t("deleted")); loadMine();
+}
+function resetForm(){
+  Object.assign(F,{photos:[],status:"",severity:"",fire_type:"",land_use:"",editId:null,keepPhotos:[]}); $$(".opt").forEach(o=>o.classList.remove("on"));
+  ["#note","#area_rai","#fuel"].forEach(s=>$(s).value=""); $("#observed_at").value=localIso(new Date()); F._dtSet=false; renderPhotos();
+  $("#editBanner").style.display="none"; $("#saveBtn").textContent=t("save"); $$("#langSel .opt").forEach(o=>o.classList.toggle("on",o.dataset.v===LANG));
+}
+
+/* ---------- save ---------- */
+$("#saveBtn").onclick=async()=>{
+  if(F.lat==null){ toast(t("needLoc")); window.scrollTo({top:0,behavior:"smooth"}); return; }
+  if(!F.status){ toast(t("needSt")); $("#status").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  const P=NFAuth.profile||{};
+  const rec={id:F.editId||(crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)),
+    editId:F.editId||null,keepPhotos:F.keepPhotos||[],
+    lat:F.lat,lon:F.lon,gps_accuracy_m:F.acc,source:EMBED?"desktop":(F.src==="gps"?"mobile_gps":"mobile_"+(F.src||"manual")),
+    officer:P.full_name||"",agency:P.agency||"",status:F.status,severity:F.severity,fire_type:F.fire_type,land_use:F.land_use,
+    fuel:$("#fuel").value,area_rai:$("#area_rai").value?+$("#area_rai").value:null,note:$("#note").value.trim(),
+    observed_at:$("#observed_at").value,device:navigator.userAgent.slice(0,120),photos:F.photos,created:Date.now()};
+  $("#saveBtn").disabled=true;
+  try{ await send(rec); rec.sent=true; toast(rec.editId?t("updated"):t("saved")); if(EMBED) parent.postMessage({type:"plot-saved"},"*"); }
+  catch(e){ if(rec.editId){ toast(e.message||t("onlineOnly")); $("#saveBtn").disabled=false; return; } rec.sent=false; toast(t("queued"),4000); }
+  if(!rec.sent) await qPut(rec);
+  resetForm(); $("#saveBtn").disabled=false; net(); loadMine(); renderList(); window.scrollTo({top:0,behavior:"smooth"});
+};
+
+/* ---------- settings ---------- */
+function openSet(){ const P=NFAuth.profile||{}; $("#who").innerHTML=`<b>${P.full_name||""}</b> · ${NFAuth.roleName?NFAuth.roleName(P.role):""}<br><span style="color:var(--muted)">${P.agency||""}</span>`; $("#sheet").classList.add("on"); }
+$("#setBtn").onclick=openSet; $("#sheet").onclick=e=>{ if(e.target.id==="sheet") $("#sheet").classList.remove("on"); };
+$$("#langSel .opt").forEach(o=>o.onclick=()=>{LANG=o.dataset.v; localStorage.setItem("nf_lang",LANG); applyLang();});
+$("#setSave").onclick=()=>$("#sheet").classList.remove("on");
+$("#outBtn").onclick=async()=>{ await NFAuth.signOut(); location.reload(); };
+
+/* ---------- start ---------- */
+// sync() and the original queue sync now go through Supabase; records saved while offline keep all photos
+(async()=>{
+  applyLang();
+  if(Q.get("lat")&&Q.get("lon")) setLoc(Q.get("lat"),Q.get("lon"),null,"desktop");
+  setTimeout(()=>mini.invalidateSize(),300);
+  await NFAuth.init({});
+  sync(); loadMine();
+  if("serviceWorker" in navigator&&!EMBED) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>

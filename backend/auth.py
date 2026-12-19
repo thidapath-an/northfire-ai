@@ -1,0 +1,41 @@
+"""Who is calling? Validates the Supabase access token and loads the caller's profile."""
+from __future__ import annotations
+
+import time
+
+import requests
+from fastapi import Header, HTTPException
+
+import config as C
+import supa
+
+_CACHE: dict = {}          # token -> (expiry, user)
+
+
+def current_user(authorization: str = Header(default="")) -> dict:
+    if not C.ENABLED:      # local development without Supabase: single local user
+        return {"id": "local", "email": "local", "full_name": "local", "role": "admin", "approved": True}
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(401, "sign in required")
+    hit = _CACHE.get(token)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    r = requests.get(f"{C.SUPABASE_URL}/auth/v1/user", timeout=10,
+                     headers={"apikey": C.SUPABASE_ANON_KEY, "Authorization": f"Bearer {token}"})
+    if r.status_code != 200:
+        raise HTTPException(401, "session expired, please sign in again")
+    uid = r.json()["id"]
+    rows = supa.select("profiles", {"id": f"eq.{uid}", "select": "*"})
+    if not rows or not rows[0]["approved"]:
+        raise HTTPException(403, "account waiting for admin approval")
+    user = rows[0]
+    _CACHE[token] = (time.time() + 120, user)
+    return user
+
+
+def researcher(authorization: str = Header(default="")) -> dict:
+    u = current_user(authorization)
+    if u["role"] not in ("researcher", "admin"):
+        raise HTTPException(403, "researcher or admin role required")
+    return u
