@@ -363,14 +363,14 @@ def test_job_folder_restored_or_clear_error(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "JOBS_DIR", tmp_path)
     job = P.Job(id="abc123", params={}); job.status = "done"
     pulled = []
-    def fake_pull(jid, d):
+    def fake_pull(jid, d, only=None):
         pulled.append(jid); d.mkdir(parents=True, exist_ok=True); (d / "severity_class_2025_Mar_60m.tif").write_bytes(b"x")
     monkeypatch.setattr(P.store, "pull", fake_pull)
     assert not (tmp_path / "abc123").exists()
     assert P.ensure_local(job) and pulled == ["abc123"]
     assert P.ensure_local(job) and pulled == ["abc123"]        # already there: no second download
     app = (ROOT / "backend" / "app.py").read_text()
-    assert "if not P.ensure_local(job):" in app
+    assert "if not P.ensure_local(job, tag):" in app
 
 
 def test_interpretation_chips_cached(tmp_path):
@@ -389,19 +389,17 @@ def test_dashboard_before_governance_sql():
 
 
 def test_dashboard_accepts_empty_filters():
-    """The year boxes start empty; the API must take "" as "no limit", not answer 422."""
-    import sys
-    from fastapi.testclient import TestClient
+    """The year boxes start empty; the API must take "" as "no limit", not fail.
+    Calls the endpoint function directly (no HTTP test client, which needs an extra package)."""
     import app as APP, config as C, fieldgov as FG, pandas as pd
     old = (C.ENABLED, FG.fetch)
     C.ENABLED, FG.fetch = True, (lambda *a, **k: pd.DataFrame())
-    APP.app.dependency_overrides[APP.A.current_user] = lambda: {"id": "u", "role": "officer"}
     try:
-        r = TestClient(APP.app).get("/api/field-dashboard?prov=&y0=&y1=&months=2,3,4")
-        assert r.status_code == 200, r.text
+        for y0, y1 in (("", ""), ("2023", "2025"), ("", "2025")):
+            r = APP.field_dashboard(prov="", y0=y0, y1=y1, months="2,3,4", user={"id": "u", "role": "officer"})
+            assert r["enabled"] and r["n"] == 0
     finally:
         C.ENABLED, FG.fetch = old
-        APP.app.dependency_overrides.clear()
     assert 'class="hbtn app" id="fdashBtn"' in HTML
 
 
@@ -410,3 +408,20 @@ def test_only_assigned_provinces_offered_and_enforced():
     assert "ไม่มีสิทธิ์วิเคราะห์จังหวัดที่ไม่ได้รับผิดชอบ" in app          # server refuses other provinces
     assert "const allowedProv=()=>" in HTML and "allowedProv().map(" in HTML
     assert "d.my_provinces&&d.my_provinces.length?d.my_provinces" in HTML
+
+
+def test_restore_only_needed_period(tmp_path, monkeypatch):
+    """On Cloud Run a job's rasters are fetched back per period, not the whole job at once."""
+    import pipeline as P
+    monkeypatch.setattr(P, "JOBS_DIR", tmp_path)
+    job = P.Job(id="j1", params={}); job.status = "done"
+    got = []
+    def fake_pull(jid, d, only=None):
+        d.mkdir(parents=True, exist_ok=True)
+        for n in ("severity_class_2025_Mar_60m.tif", "severity_class_2025_Apr_60m.tif", "result.json"):
+            if only is None or only(n) or n == "result.json":
+                got.append(n); (d / n).write_bytes(b"x")
+    monkeypatch.setattr(P.store, "pull", fake_pull)
+    assert P.ensure_local(job, "2025_Mar")
+    assert "severity_class_2025_Apr_60m.tif" not in got
+    assert 'const btn=$("#vStart")' in HTML and "vBusyD" in HTML

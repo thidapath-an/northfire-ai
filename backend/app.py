@@ -295,11 +295,11 @@ def provinces():
 
 
 # ---------------------------------------------------------------- verification
-def _job_or_404(job_id):
+def _job_or_404(job_id, tag: str | None = None):
     job = P.get_job(job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "job not found")
-    if not P.ensure_local(job):
+    if not P.ensure_local(job, tag):
         raise HTTPException(409, "ไฟล์แผนที่ของงานนี้ไม่อยู่ในเครื่องนี้ และดึงจากระบบไม่ได้ "
                                  "(งานนี้อาจรันบนเซิร์ฟเวอร์อื่นและยังไม่ได้กด 'บันทึกไว้ในระบบ' หรือไฟล์ใหญ่เกินกว่าที่ระบบเก็บ) "
                                  "เปิดงานนี้บนเซิร์ฟเวอร์ที่รัน หรือรันใหม่ในเครื่องนี้")
@@ -336,7 +336,7 @@ def field_template():
 @app.post("/api/jobs/{job_id}/interp")
 def interp_create(job_id: str, tag: str, n_per: int = 50, user: dict = Depends(A.researcher)):
     """Creates the sample once per period; later calls (second interpreter) get the same points."""
-    job = _job_or_404(job_id)
+    job = _job_or_404(job_id, tag)
     try:
         sess = V.create_session(job.dir, tag, max(10, min(n_per, 500)))
     except FileNotFoundError as e:
@@ -355,7 +355,7 @@ def interp_chip(job_id: str, tag: str, pid: int, kind: str = "post"):
     job = P.get_job(job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "job not found")
-    P.ensure_local(job)
+    P.ensure_local(job, tag)
     sess = V.load_session(job.dir, tag)
     pt = next((p for p in (sess or {}).get("points", []) if p["pid"] == pid), None)
     lay = next((l for l in job.result.get("layers", []) if l.get("id") == tag and "pre_dates" in l), None)
@@ -370,7 +370,7 @@ def interp_chip(job_id: str, tag: str, pid: int, kind: str = "post"):
 
 @app.get("/api/jobs/{job_id}/interp")
 def interp_get(job_id: str, tag: str, user: dict = Depends(A.researcher)):
-    job = _job_or_404(job_id)
+    job = _job_or_404(job_id, tag)
     sess = V.load_session(job.dir, tag)
     if not sess:
         return {"points": [], "labels": {}, "progress": []}
@@ -399,7 +399,7 @@ def interp_label(job_id: str, body: LabelIn, user: dict = Depends(A.researcher))
 @app.post("/api/jobs/{job_id}/interp/new-round")
 def interp_new_round(job_id: str, tag: str, n_per: int = 100, user: dict = Depends(A.researcher)):
     """Optional: archive this round (scores kept) and draw a new set of points."""
-    job = _job_or_404(job_id)
+    job = _job_or_404(job_id, tag)
     sess = V.load_session(job.dir, tag)
     if sess and user["role"] != "admin" and not V.finished(sess, user["id"]):
         raise HTTPException(403, "finish all your points first")
@@ -446,7 +446,7 @@ def _to_library(job, tag: str, pid: int, uid: str, name: str, label: str, review
 def interp_disagree(job_id: str, tag: str, user: dict = Depends(A.researcher)):
     """Review of disagreements: shown only to someone who has finished their own points (or admin),
     so it never influences a first, blind interpretation."""
-    job = _job_or_404(job_id)
+    job = _job_or_404(job_id, tag)
     sess = V.load_session(job.dir, tag)
     if not sess:
         raise HTTPException(404, "no session")
@@ -578,7 +578,7 @@ def refpoints_csv(user: dict = Depends(A.researcher)):
 @app.get("/api/jobs/{job_id}/interp/results")
 def interp_results(job_id: str, tag: str, user: dict = Depends(A.researcher)):
     """Blind rule: an interpreter sees accuracy only after finishing all their points (admins always)."""
-    job = _job_or_404(job_id)
+    job = _job_or_404(job_id, tag)
     sess = V.load_session(job.dir, tag)
     if not sess:
         raise HTTPException(404, "no session")
@@ -802,7 +802,7 @@ def _in_job_area(job, df):
 @app.post("/api/jobs/{job_id}/field_db")
 def field_from_db(job_id: str, tag: str, user: dict = Depends(A.researcher)):
     """Automatic link: field plots (Supabase) inside the study area and period vs the map."""
-    job = _job_or_404(job_id)
+    job = _job_or_404(job_id, tag)
     per = _period(job, tag)
     if not per:
         raise HTTPException(404, "period not found")

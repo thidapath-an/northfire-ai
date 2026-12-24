@@ -36,8 +36,11 @@ def push_dir(job_id: str, d: Path):
         list(ex.map(one, files))
 
 
-def pull(job_id: str, d: Path) -> bool:
-    """Restore a job folder from storage. Returns True if result.json came back."""
+def pull(job_id: str, d: Path, only=None) -> bool:
+    """Restore a job folder from storage. Returns True if result.json came back.
+    `only(name) -> bool` limits the download to the files a request needs (Cloud Run keeps files in
+    memory and has a request time limit, so a whole job of rasters is too much to fetch at once).
+    Files already present are not fetched again."""
     if not C.ENABLED:
         return False
     names = supa.storage_list(BUCKET, f"{job_id}/")
@@ -45,5 +48,7 @@ def pull(job_id: str, d: Path) -> bool:
         return False
     d.mkdir(parents=True, exist_ok=True)
     for n in names:
+        if (d / n).exists() or (only and not only(n) and n not in ("result.json", "params.json")):
+            continue
         (d / n).write_bytes(supa.storage_get(BUCKET, f"{job_id}/{n}"))
     return True

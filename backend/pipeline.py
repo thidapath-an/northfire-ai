@@ -79,20 +79,23 @@ def _watchdog(job: "Job", tid: int):
 JOBS: dict[str, Job] = {}
 
 
-def ensure_local(job) -> bool:
-    """A finished job's folder must be on this machine for map work (interpretation, field checks).
-    It can be missing when the job was run on another server (Cloud Run) or the folder was removed;
-    then it is fetched back from cloud storage (if the job was saved)."""
+def ensure_local(job, tag: str | None = None) -> bool:
+    """A finished job's map files must be on this machine for map work (interpretation, field checks).
+    They can be missing when the job ran on another server, or on Cloud Run after a restart or on
+    another instance; then they are fetched back from cloud storage (if the job was saved). With a
+    tag, only that period's files are fetched."""
     d = job.dir
-    if d.is_dir() and any(d.glob("severity_class_*.tif")):
+    pat = f"severity_class_{tag}_" if tag else "severity_class_"
+    have = lambda: d.is_dir() and any(f.name.startswith(pat) and f.suffix == ".tif" for f in d.iterdir())
+    if have():
         return True
-    print(f"[job {job.id}] map files missing in {d} (folder exists: {d.is_dir()}); fetching from storage", flush=True)
+    print(f"[job {job.id}] map files {pat}* missing in {d}; fetching from storage", flush=True)
     try:
-        store.pull(job.id, d)
+        store.pull(job.id, d, only=(lambda n: (tag is None or tag in n) and not n.endswith(".zip")))
     except Exception as e:  # noqa: BLE001
         print(f"[job {job.id}] could not restore files from storage: {e}", flush=True)
     d.mkdir(parents=True, exist_ok=True)
-    return any(d.glob("severity_class_*.tif"))
+    return have()
 
 
 def get_job(job_id: str):
