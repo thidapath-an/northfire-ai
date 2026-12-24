@@ -9,4 +9,3 @@ backend/data/
 **/__pycache__/
 *.zip
 .DS_Store
-.pytest_cache/
