@@ -341,7 +341,15 @@ def interp_create(job_id: str, tag: str, n_per: int = 50, user: dict = Depends(A
         sess = V.create_session(job.dir, tag, max(10, min(n_per, 500)))
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
-    store.push(job.id, job.dir / f"interpretation_{tag}.json")
+    except Exception as e:  # noqa: BLE001  - say what failed instead of a bare 500
+        import traceback
+        traceback.print_exc()
+        files = sorted(p.name for p in job.dir.glob(f"*{tag}*")) if job.dir.is_dir() else []
+        raise HTTPException(500, f"สร้างจุดไม่สำเร็จ: {type(e).__name__}: {e} · ไฟล์ของช่วงนี้บนเซิร์ฟเวอร์: {files or 'ไม่มี'}")
+    try:    # keeping a copy in storage must not stop the interpreter from starting
+        store.push(job.id, job.dir / f"interpretation_{tag}.json")
+    except Exception as e:  # noqa: BLE001
+        print(f"[job {job.id}] interpretation_{tag}.json not uploaded: {e}", flush=True)
     return V.view_for(sess, user["id"])
 
 

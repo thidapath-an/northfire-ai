@@ -425,3 +425,8 @@ def test_restore_only_needed_period(tmp_path, monkeypatch):
     assert P.ensure_local(job, "2025_Mar")
     assert "severity_class_2025_Apr_60m.tif" not in got
     assert 'const btn=$("#vStart")' in HTML and "vBusyD" in HTML
+
+
+def test_container_has_raster_library():
+    d = (ROOT / "Dockerfile").read_text()
+    assert "libexpat1" in d and "import rasterio" in d
