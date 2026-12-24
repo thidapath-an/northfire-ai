@@ -19,7 +19,8 @@ SMTP_PORT = int(os.environ.get("SMTP_PORT", "465") or 465)
 SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASS = os.environ.get("SMTP_PASS", "")
 ADMIN_EMAILS = [e.strip() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()]
-APP_URL = os.environ.get("APP_URL", "").rstrip("/")
+APP_URL = (os.environ.get("APP_URL", "").strip() or "https://northfire-234992186996.asia-southeast3.run.app").rstrip("/")
+CRON_TOKEN = os.environ.get("CRON_TOKEN", "").strip()       # Cloud Scheduler sends it in X-Cron-Token
 
 
 def problems() -> list[str]:

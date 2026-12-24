@@ -273,3 +273,61 @@ cd ~/Downloads/northfire && git status
 | `APP_URL` | URL ของระบบ ใส่ไว้ในอีเมลเป็นลิงก์ |
 
 บน Cloud Run ให้เก็บ `SMTP_PASS` ใน Secret Manager แล้วผูกด้วย `--update-secrets SMTP_PASS=smtp-pass:latest`
+
+## H. ขอบเขตจังหวัด อำเภอ ตำบล ชุดทางการ (แนะนำ)
+
+ใช้ขอบเขตของกรมแผนที่ทหาร (เผยแพร่ผ่าน OCHA HDX) ทั้ง 3 ระดับจากแหล่งเดียว เส้นจึงซ้อนกันพอดีและมีชื่อภาษาไทย
+```bash
+cd ~/Downloads/northfire
+.venv/bin/pip install pyshp
+.venv/bin/python tools/prepare_boundaries.py
+git add backend/boundaries && git commit -m "Official boundaries" && git push
+```
+ถ้ายังไม่ได้รันคำสั่งนี้ ระบบจะใช้ geoBoundaries จาก Earth Engine แทน ซึ่งเส้นต่างระดับอาจไม่ตรงกัน
+
+## I. GISTDA API (ภัยแล้งซ้ำซาก + พื้นที่เผาไหม้ล่าสุด)
+
+บนเครื่อง: ใส่ `GISTDA_API_KEY=...` ใน `.env` แล้วรัน `./start.sh` ใหม่
+
+บน Cloud Run: เก็บ Key ใน Secret Manager
+```bash
+printf '%s' 'KEY' | gcloud secrets create gistda-key --data-file=-
+gcloud secrets add-iam-policy-binding gistda-key --member=serviceAccount:northfire-run@ee-thidapath.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+gcloud run services update northfire --region asia-southeast3 --update-secrets GISTDA_API_KEY=gistda-key:latest
+```
+
+## J. NASA FIRMS (ดึงจุดความร้อนอัตโนมัติ)
+- เครื่องตัวเอง: ใส่ `FIRMS_MAP_KEY=...` ใน `.env`
+- Cloud Run:
+```bash
+printf '%s' "$(grep '^FIRMS_MAP_KEY=' .env | cut -d= -f2-)" | gcloud secrets create firms-key --data-file=-
+gcloud secrets add-iam-policy-binding firms-key --member=serviceAccount:northfire-run@ee-thidapath.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+gcloud run services update northfire --region asia-southeast3 --update-secrets FIRMS_MAP_KEY=firms-key:latest
+```
+
+## K. Planet (ภาพ PlanetScope ในโหมดแปลภาพ)
+- เครื่องตัวเอง: `PLANET_API_KEY=...` ใน `.env`
+- Cloud Run:
+```bash
+printf '%s' "$(grep '^PLANET_API_KEY=' .env | cut -d= -f2-)" | gcloud secrets create planet-key --data-file=-
+gcloud secrets add-iam-policy-binding planet-key --member=serviceAccount:northfire-run@ee-thidapath.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+gcloud run services update northfire --region asia-southeast3 --update-secrets PLANET_API_KEY=planet-key:latest
+```
+
+## สิทธิ์ข้อมูลภาคสนาม (ทำครั้งเดียว · ธ.ค. 2569)
+1. Supabase → SQL Editor → วางไฟล์ `supabase/field_governance.sql` → Run (รันซ้ำได้ ไม่เสียหาย)
+   - จุดที่มีอยู่แล้วทั้งหมดจะถูกตั้งเป็น "อนุมัติแล้ว" · จุดใหม่จากแอปเริ่มเป็น "รอตรวจ"
+2. เว็บหลัก → จัดการผู้ใช้ → กด "🗺️ โหลดขอบเขตจังหวัดเข้าฐานข้อมูล" (ผู้ดูแลระบบ)
+3. ในจัดการผู้ใช้ กดชื่อจังหวัดใต้ชื่อนักวิจัยแต่ละคน เพื่อกำหนดจังหวัดที่รับผิดชอบ
+4. ทดสอบ: ปุ่ม "ข้อมูลภาคสนาม" ที่หัวเว็บ ต้องเห็นตัวเลขตามสิทธิ์ของบัญชีนั้น
+
+## อีเมลสรุปรายการรอตรวจ (วันละครั้ง 08:00)
+1. สร้างรหัสลับ: `openssl rand -hex 24` แล้วเก็บใน Secret Manager ชื่อ `cron-token` และใส่ใน Cloud Run เป็นตัวแปร `CRON_TOKEN`
+2. สร้างตารางเวลา (Cloud Scheduler) ครั้งเดียว:
+   ```
+   gcloud scheduler jobs create http northfire-review-digest --location=asia-southeast1 \
+     --schedule="0 8 * * *" --time-zone="Asia/Bangkok" --http-method=POST \
+     --uri="https://northfire-234992186996.asia-southeast3.run.app/api/cron/review-digest" \
+     --headers="X-Cron-Token=รหัสลับจากข้อ1"
+   ```
+3. ทดสอบ: เว็บหลัก → ข้อมูลภาคสนาม → (ผู้ดูแลระบบ) "ดูว่าใครจะได้รับ" แล้ว "ส่งตอนนี้"

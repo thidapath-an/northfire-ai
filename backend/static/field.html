@@ -17,13 +17,32 @@
 <style>
 :root{--bg:#f3efe8;--panel:#fffdfa;--ink:#201a16;--muted:#6e635a;--line:#e6ded2;--ember:#c2410c;--ember2:#ea580c;--night:#2a221d;--ok:#15803d;--okbg:#ecfdf3;--warn:#b45309;--warnbg:#fff7e6;--bad:#b91c1c;--badbg:#fef2f2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{max-width:100%;overflow-x:hidden}
+/* iOS: date inputs ignore width:100% and push the page sideways */
+input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px;text-align:left}
+input,select,textarea{min-width:0;max-width:100%}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.chip.pend{background:#fef3c7;color:#92400e}.chip.ok{background:#dcfce7;color:#166534}.chip.rej{background:#fee2e2;color:#991b1b}.chip.q{background:#ffedd5;color:#9a3412}
+.it.new{animation:flash 2.4s ease-out}@keyframes flash{0%{background:#dcfce7}100%{background:transparent}}
+.done{position:fixed;inset:0;z-index:2500;background:#0008;display:none;align-items:center;justify-content:center;padding:20px}
+.done.on{display:flex}
+.done>div{background:#fff;border-radius:22px;padding:26px 20px 18px;width:100%;max-width:380px;text-align:center;animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.done .ic{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center}
+.done .ic svg{width:46px;height:46px;stroke:#fff;stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.done .ic.ok{background:#16a34a;box-shadow:0 0 0 10px #dcfce7}.done .ic.q{background:#ea580c;box-shadow:0 0 0 10px #ffedd5}.done .ic.bad{background:#dc2626;box-shadow:0 0 0 10px #fee2e2}
+.done h3{margin:0 0 4px;font-size:20px}.done p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.done .sum{background:#f8f5f0;border-radius:12px;padding:10px 12px;text-align:left;font-size:13.5px;margin-bottom:14px}
+.big:disabled{opacity:.6}
 body{margin:0;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;padding-bottom:96px}
 header{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--night);color:#fff}
 .logo{width:32px;height:32px;border-radius:9px;background:radial-gradient(circle at 30% 30%,#fbbf24,#ea580c 55%,#9a3412);display:grid;place-items:center;font-weight:700;font-size:13px}
 header b{font-size:16px}header small{display:block;color:#cfc5bb;font-size:11.5px;line-height:1.2}
 .sp{flex:1}
 .badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#ffffff1f}
-.badge.off{background:#b45309}
+.badge{display:inline-flex;align-items:center;gap:6px}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.badge.on{background:#15803d;color:#fff}.badge.off{background:#ea580c;color:#fff}
 .ib{border:0;background:#ffffff1f;color:#fff;border-radius:9px;padding:6px 10px;font:inherit;font-size:13px}
 main{padding:12px;max-width:640px;margin:0 auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
@@ -81,9 +100,14 @@ body.embed{padding-bottom:80px}
   <div class="card">
     <h2><i>1</i><span data-i="locT"></span></h2>
     <button class="big" id="gpsBtn" data-i="gps"></button>
+    <button class="sec" id="quickBtn" style="margin-top:8px"><span data-i="quick"></span><small style="display:block;font-weight:400;color:var(--muted);font-size:11.5px" data-i="quickD"></small></button>
     <div class="coords"><span id="coordTxt" class="muted">–</span><span id="accTxt"></span></div>
     <div id="mini"></div>
     <div style="font-size:12px;color:var(--muted);margin-top:6px" data-i="drag"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px" data-i="later"></div>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px;border:1px dashed #93c5fd;border-radius:12px;background:#f0f9ff">
+      <input type="checkbox" id="autoPin" style="width:22px;height:22px;flex:none;margin-top:2px;accent-color:#0369a1">
+      <span><b data-i="apT"></b><small style="display:block;color:var(--muted);font-size:11.5px" data-i="apD"></small><small id="apState" style="display:block;font-size:12px;color:#075985;font-weight:600"></small></span></label>
     <details style="margin-top:8px"><summary style="font-size:13px" data-i="manual"></summary>
       <div class="row"><div><label class="l">Latitude</label><input id="lat" inputmode="decimal"></div><div><label class="l">Longitude</label><input id="lon" inputmode="decimal"></div></div>
     </details>
@@ -129,13 +153,19 @@ body.embed{padding-bottom:80px}
     <div class="opts c3" id="land_use">
       <div class="opt" data-v="forest" data-i="lu1"></div><div class="opt" data-v="agriculture" data-i="lu2"></div><div class="opt" data-v="other" data-i="lu3"></div>
     </div>
-    <label class="l" data-i="dtL"></label><input id="observed_at" type="datetime-local">
+    <label class="l" data-i="dtL"></label><input id="observed_at" type="datetime-local"><div id="dtNote"></div>
     <label class="l" data-i="ntL"></label><textarea id="note"></textarea>
   </div>
 
   <div class="card hideEmbed">
     <h2><span data-i="myT"></span><span class="sp"></span><button class="ib" style="background:var(--ember)" id="syncBtn" data-i="sync"></button></h2>
     <div class="list" id="list"></div>
+    <details id="hist" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
+      <summary style="font-size:13.5px;font-weight:600;cursor:pointer" id="histSum"></summary>
+      <div style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="month" id="histM" style="flex:1"><button class="ib" style="background:#f1ebe3;color:var(--ink)" id="histAll" data-i="histAll"></button></div>
+      <div class="list" id="histList"></div>
+      <button class="sec" id="histMore" data-i="histMore" style="display:none;margin-top:6px"></button>
+    </details>
   </div>
 </main>
 
@@ -151,6 +181,8 @@ body.embed{padding-bottom:80px}
   <button class="sec" style="margin-top:8px;background:#dc2626;color:#fff;border-color:#dc2626" id="outBtn" data-i="signOut"></button>
 </div></div>
 <div class="toast" id="toast"></div>
+<div class="done" id="done"><div><div class="ic" id="doneIc"></div><h3 id="doneT"></h3><p id="doneP"></p><div class="sum" id="doneSum"></div>
+  <button class="big" id="doneBtn"></button><button class="sec" style="margin-top:8px;display:none" id="done2"></button></div></div>
 
 <script>
 const I={th:{sub:"บันทึกข้อมูลไฟป่าภาคสนาม",locT:"ตำแหน่ง",gps:"📍 ใช้ตำแหน่งปัจจุบัน (GPS)",drag:"ลากหมุดเพื่อปรับตำแหน่งให้ตรงจุดที่สำรวจ",manual:"กรอกพิกัดเอง",
@@ -165,7 +197,21 @@ const I={th:{sub:"บันทึกข้อมูลไฟป่าภาค�
  needLoc:"ยังไม่มีพิกัด",needSt:"เลือกสถานะพื้นที่",needOf:"ตั้งชื่อผู้สำรวจก่อน",saved:"บันทึกและส่งแล้ว ✓",queued:"ไม่มีสัญญาณ: เก็บไว้ในเครื่อง จะส่งอัตโนมัติเมื่อมีเน็ต",
  sent:"ส่งแล้ว",wait:"รอส่ง",empty:"ยังไม่มีรายการ",pinBad:"ไม่มีสิทธิ์ส่งข้อมูล",
  setD:"ชื่อและหน่วยงานมาจากบัญชีผู้ใช้ จะบันทึกไว้กับทุกจุด",signOut:"ออกจากระบบ",ok:"ปิด",edit:"แก้ไข",del:"ลบ",delQ:"ลบจุดนี้? (ระบบเก็บประวัติไว้ ผู้ดูแลกู้คืนได้)",
- editing:(d)=>`กำลังแก้ไขจุดวันที่ ${d}`,cancel:"ยกเลิกการแก้ไข",updated:"บันทึกการแก้ไขแล้ว ✓",deleted:"ลบแล้ว",onlineOnly:"แก้ไขหรือลบได้เมื่อมีสัญญาณเน็ต",update:"บันทึกการแก้ไข"},
+ editing:(d)=>`กำลังแก้ไขจุดวันที่ ${d}`,cancel:"ยกเลิกการแก้ไข",updated:"บันทึกการแก้ไขแล้ว ✓",deleted:"ลบแล้ว",onlineOnly:"แก้ไขหรือลบได้เมื่อมีสัญญาณเน็ต",update:"บันทึกการแก้ไข",
+ saving:"กำลังบันทึก…",dOkT:"บันทึกเรียบร้อย",dOkP:"ส่งเข้าระบบแล้ว · รอนักวิจัยตรวจและอนุมัติ",dUpT:"บันทึกการแก้ไขแล้ว",dUpP:"ข้อมูลในระบบเปลี่ยนแล้ว (เก็บประวัติเดิมไว้)",
+ dQT:"เก็บไว้ในเครื่องแล้ว",dQP:"ยังไม่มีสัญญาณ ระบบจะส่งให้อัตโนมัติเมื่อมีเน็ต อย่าลบแอปหรือล้างข้อมูลเบราว์เซอร์ก่อนส่ง",
+ dDupT:"จุดนี้บันทึกไปแล้ววันนี้",dDupP:"คุณบันทึกตำแหน่งนี้ (ห่างไม่ถึง 30 ม.) ในวันเดียวกันแล้ว ถ้าต้องการเพิ่มข้อมูลหรือรูป ให้แก้ไขรายการเดิม",
+ dErrT:"บันทึกไม่สำเร็จ",newPt:"บันทึกจุดใหม่",editOld:"แก้ไขรายการเดิม",close:"ปิด",
+ rvPend:"รอตรวจ",rvOk:"อนุมัติแล้ว",rvRej:"ส่งกลับแก้ไข",rvQ:"รอส่ง",locked:"🔒 ล็อก",lockedT:"รายการที่อนุมัติแล้วแก้ไขได้เฉพาะนักวิจัยที่รับผิดชอบหรือผู้ดูแลระบบ",
+ noRight:"คุณไม่มีสิทธิ์แก้ไขหรือลบรายการนี้",quick:"⚡ ปักหมุดด่วน (กรอกรายละเอียดทีหลัง)",quickD:"เก็บพิกัด GPS และเวลาตอนนี้ไว้ในเครื่อง ใช้ได้แม้ไม่มีสัญญาณ",
+ later:"มาบันทึกย้อนหลัง? แตะตำแหน่งบนภาพดาวเทียม หรือเลือกรูปที่ถ่ายตอนนั้น ระบบอ่านพิกัดและเวลาจากรูปให้",
+ qWait:"กำลังจับพิกัด…",qOk:"ปักหมุดแล้ว",qOkP:"เก็บไว้ในเครื่องเป็นร่าง ยังไม่ส่ง · ไปจุดต่อไปแล้วกดปักได้เรื่อย ๆ หมุดจะมีเลขลำดับบนแผนที่ · กลับมากด กรอกต่อ ในรายการของฉัน เมื่อสะดวก",qNoGps:"จับพิกัดไม่ได้ ลองอีกครั้งในที่โล่ง",apT:"🛰️ ปักหมุดอัตโนมัติเมื่ออยู่ที่เดิมนาน",apD:"ระหว่างดับไฟ: ถ้าอยู่ในรัศมี 50 ม. เกิน 10 นาที ระบบปักหมุดร่างให้เอง ต้องเปิดแอปค้างไว้ (หน้าจอไม่ดับ) · ไม่เก็บเส้นทาง ไม่ส่งข้อมูลเอง · ปิดเองหลัง 4 ชม.",
+ apOn:(n,m)=>`กำลังทำงาน · ปักให้แล้ว ${n} หมุด · อยู่จุดนี้มา ${m} นาที`,apOff:"ปิดอยู่",apPinned:"ปักหมุดอัตโนมัติแล้ว (อยู่ที่เดิมเกิน 10 นาที)",apNoWake:"เครื่องนี้กันหน้าจอดับไม่ได้ ให้ตั้งเวลาล็อกหน้าจอเป็น 'ไม่ล็อก' ระหว่างใช้งาน",apStop:"ปิดปักหมุดอัตโนมัติแล้ว (ครบ 4 ชม.)",
+ qNear:"วันนี้ปักหมุดตรงนี้ (ห่างไม่ถึง 30 ม.) ไปแล้ว ต้องการปักเพิ่มอีกหมุดหรือไม่?",
+ draft:"ร่าง",fill:"กรอกต่อ",drafts:n=>`📌 ร่าง ${n}`,
+ back:d=>`🕘 บันทึกย้อนหลัง ${d} วัน · ใส่วันเวลาที่พบไฟจริง ไม่ใช่วันที่กรอก`,future:"วันเวลาที่สำรวจอยู่ในอนาคต กรุณาแก้",
+ oldNeed:"บันทึกย้อนหลังเกิน 30 วัน กรุณาระบุแหล่งที่มาในบันทึกเพิ่มเติม (เช่น เลขรายงาน ฟป.1 หรือผู้แจ้ง)",
+ histT:n=>`✓ อนุมัติแล้ว ${n} รายการ · ดูย้อนหลัง`,histAll:"ทุกเดือน",histMore:"โหลดเพิ่มอีก 20",sentOk:"ส่งแล้ว",stName:{burned:"ไหม้แล้ว",active:"กำลังไหม้",unburned:"ไม่ไหม้"}},
 en:{sub:"Wildfire field survey",locT:"Location",gps:"📍 Use current location (GPS)",drag:"Drag the pin to the exact surveyed spot",manual:"Enter coordinates manually",
  phT:"Photos",cam:"📷 Take photo",gal:"🖼️ From gallery",phH:"Up to 6 photos · resized automatically · location is read from the photo if missing",
  obT:"Observation",stL:"Site status *",sB:"Burned",sBd:"burn scar",sA:"Burning",sAd:"fire/smoke",sU:"Unburned",sUd:"control",
@@ -178,7 +224,21 @@ en:{sub:"Wildfire field survey",locT:"Location",gps:"📍 Use current location (
  needLoc:"No location yet",needSt:"Choose a site status",needOf:"Set the surveyor name first",saved:"Saved and sent ✓",queued:"No signal: stored on this device, will be sent automatically",
  sent:"sent",wait:"pending",empty:"No records yet",pinBad:"Not allowed to submit",
  setD:"Name and agency come from your account and are stored with every point",signOut:"Sign out",ok:"Close",edit:"Edit",del:"Delete",delQ:"Delete this point? (history is kept; an admin can restore it)",
- editing:(d)=>`Editing the point from ${d}`,cancel:"Cancel editing",updated:"Changes saved ✓",deleted:"Deleted",onlineOnly:"Editing or deleting needs a connection",update:"Save changes"}};
+ editing:(d)=>`Editing the point from ${d}`,cancel:"Cancel editing",updated:"Changes saved ✓",deleted:"Deleted",onlineOnly:"Editing or deleting needs a connection",update:"Save changes",
+ saving:"Saving…",dOkT:"Saved",dOkP:"Sent to the system · waiting for a researcher to review",dUpT:"Changes saved",dUpP:"The record is updated (the previous version is kept)",
+ dQT:"Kept on this phone",dQP:"No signal: it will be sent automatically when online. Do not remove the app or clear browser data before it is sent",
+ dDupT:"Already recorded today",dDupP:"You recorded this place (within 30 m) on the same day. To add details or photos, edit that record",
+ dErrT:"Not saved",newPt:"Record a new point",editOld:"Edit that record",close:"Close",
+ rvPend:"Pending review",rvOk:"Approved",rvRej:"Returned",rvQ:"Not sent",locked:"🔒 Locked",lockedT:"Approved records can be changed only by the responsible researcher or an admin",
+ noRight:"You are not allowed to change this record",quick:"⚡ Quick pin (add details later)",quickD:"Keeps the GPS position and time now on this phone; works without signal",
+ later:"Entering it later? Tap the spot on the satellite image, or pick a photo taken there: position and time are read from it",
+ qWait:"Getting position…",qOk:"Pinned",qOkP:"Kept on this phone as a draft, not sent · tap Continue in My records when you have time",qNoGps:"No GPS fix; try again in the open",apT:"🛰️ Auto-pin when I stay in one place",apD:"While fighting a fire: staying within 50 m for over 10 min adds a draft pin for you. Keep the app open (screen on) · no track is stored, nothing is sent by itself · turns off after 4 h",
+ apOn:(n,m)=>`On · ${n} pin(s) added · here for ${m} min`,apOff:"Off",apPinned:"Auto-pinned (stayed here over 10 min)",apNoWake:"This phone cannot keep the screen on; set Auto-Lock to Never while using this",apStop:"Auto-pin turned off (4 h limit)",
+ qNear:"You already pinned this spot (within 30 m) today. Add another pin anyway?",
+ draft:"Draft",fill:"Continue",drafts:n=>`📌 ${n} draft`,
+ back:d=>`🕘 Entered ${d} day(s) late · use the date/time the fire was seen, not today`,future:"The survey date/time is in the future",
+ oldNeed:"More than 30 days late: name the source in Notes (e.g. ฟป.1 report no. or who reported it)",
+ histT:n=>`✓ ${n} approved · view history`,histAll:"All months",histMore:"Load 20 more",sentOk:"Sent",stName:{burned:"Burned",active:"Burning",unburned:"Unburned"}}};
 const Q=new URLSearchParams(location.search), EMBED=Q.get("embed")==="1";
 let LANG=localStorage.getItem("nf_lang")||"th"; const t=k=>I[LANG][k];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -215,6 +275,81 @@ $("#gpsBtn").onclick=()=>{
   setTimeout(()=>{ if(watch!=null){ navigator.geolocation.clearWatch(watch); watch=null; } },30000);
 };
 
+/* ---------- quick pin: one tap during fire fighting, details later ---------- */
+$("#quickBtn").onclick=()=>{
+  const b=$("#quickBtn"), lbl=b.querySelector("span"); if(b.disabled) return;
+  const keep=async(lat,lon,acc)=>{ const now=new Date();
+    const near=(await qAll()).find(r=>r.draft&&dayOf(r.observed_at)===localIso(now).slice(0,10)&&Math.abs(r.lat-lat)<0.0003&&Math.abs(r.lon-lon)<0.0003);
+    if(near&&!confirm(t("qNear"))){ b.disabled=false; lbl.textContent=t("quick"); return; }
+    const rec={id:(crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):String(Date.now())), draft:true, lat:+(+lat).toFixed(6), lon:+(+lon).toFixed(6),
+      gps_accuracy_m:acc==null?null:Math.round(acc), observed_at:localIso(now), created:Date.now(), photos:[]};
+    await qPut(rec); b.disabled=false; lbl.textContent=t("quick"); renderList();
+    showDone("ok",t("qOk"),t("qOkP"),{status:"",observed_at:rec.observed_at,lat:rec.lat,lon:rec.lon}); };
+  if(!window.isSecureContext||!navigator.geolocation){ toast(t("gpsSec"),4000); return; }
+  b.disabled=true; lbl.textContent=t("qWait"); let best=null;
+  const w=navigator.geolocation.watchPosition(p=>{ if(!best||p.coords.accuracy<best.coords.accuracy) best=p; if(best.coords.accuracy<=15){ navigator.geolocation.clearWatch(w); keep(best.coords.latitude,best.coords.longitude,best.coords.accuracy); best="done"; } },
+    ()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  setTimeout(()=>{ if(best==="done") return; navigator.geolocation.clearWatch(w);
+    if(best) keep(best.coords.latitude,best.coords.longitude,best.coords.accuracy); else { b.disabled=false; lbl.textContent=t("quick"); toast(t("qNoGps"),4000); } },15000);
+};
+let DLAYER=null;
+function draftMarkers(seq){      // every quick pin as a numbered dot on the mini map, so a day of pins stays tellable apart
+  if(DLAYER) DLAYER.remove(); DLAYER=L.layerGroup().addTo(mini);
+  seq.forEach((r,i)=>L.marker([r.lat,r.lon],{icon:L.divIcon({className:"",iconSize:[24,24],iconAnchor:[12,12],
+    html:`<div style="width:24px;height:24px;border-radius:50%;background:#0369a1;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px #0006;display:grid;place-items:center;font:700 12px sans-serif">${i+1}</div>`})})
+    .on("click",()=>fillDraft(r)).addTo(DLAYER));
+}
+/* ---------- auto-pin (dwell detection), foreground only ----------
+   A web app gets GPS only while it is open on screen (iOS/Android stop it in the background), so the
+   screen is kept on with the Wake Lock API. Only the centre of each stay is kept, as a draft pin;
+   the track itself is never stored or sent. */
+const AP={on:false,watch:null,anchor:null,since:0,pts:[],pinned:false,n:0,lock:null,started:0,tick:null};
+const AP_R=50, AP_MIN=10, AP_MAXH=4;
+const distM=(a,b,c,d)=>{ const k=111320, x=(d-b)*k*Math.cos(a*Math.PI/180), y=(c-a)*k; return Math.hypot(x,y); };
+async function apWake(){ try{ if("wakeLock" in navigator){ AP.lock=await navigator.wakeLock.request("screen"); } else toast(t("apNoWake"),5000); }catch(e){ toast(t("apNoWake"),5000); } }
+document.addEventListener("visibilitychange",()=>{ if(AP.on&&document.visibilityState==="visible") apWake(); });
+function apShow(){ $("#apState").textContent=AP.on?t("apOn")(AP.n,AP.anchor?Math.floor((Date.now()-AP.since)/60000):0):t("apOff"); }
+async function apPin(){
+  const lat=AP.pts.reduce((s,p)=>s+p.lat,0)/AP.pts.length, lon=AP.pts.reduce((s,p)=>s+p.lon,0)/AP.pts.length;
+  const acc=Math.min(...AP.pts.map(p=>p.acc));
+  const rec={id:(crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):String(Date.now())),draft:true,auto:true,lat:+lat.toFixed(6),lon:+lon.toFixed(6),
+    gps_accuracy_m:Math.round(acc),observed_at:localIso(new Date(AP.since)),created:Date.now(),photos:[]};
+  await qPut(rec); AP.n++; AP.pinned=true; renderList(); toast(t("apPinned"),4000); if(navigator.vibrate) navigator.vibrate([80,60,80]);
+}
+function apFix(p){
+  if(p.coords.accuracy>50) return;                          // too vague to decide anything
+  const q={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
+  if(!AP.anchor||distM(AP.anchor.lat,AP.anchor.lon,q.lat,q.lon)>AP_R){ AP.anchor=q; AP.since=Date.now(); AP.pts=[q]; AP.pinned=false; }
+  else { AP.pts.push(q); if(AP.pts.length>200) AP.pts.shift();
+    if(!AP.pinned&&Date.now()-AP.since>=AP_MIN*60000) apPin(); }
+  apShow();
+}
+function apStart(){
+  if(!window.isSecureContext||!navigator.geolocation){ toast(t("gpsSec"),4000); $("#autoPin").checked=false; return; }
+  Object.assign(AP,{on:true,anchor:null,pts:[],pinned:false,n:0,started:Date.now()});
+  AP.watch=navigator.geolocation.watchPosition(apFix,()=>{}, {enableHighAccuracy:true,maximumAge:5000,timeout:60000});
+  AP.tick=setInterval(()=>{ apShow(); if(Date.now()-AP.started>AP_MAXH*3600000){ apStop(); toast(t("apStop"),5000); } },30000);
+  apWake(); apShow();
+}
+function apStop(){ AP.on=false; if(AP.watch!=null) navigator.geolocation.clearWatch(AP.watch); AP.watch=null; clearInterval(AP.tick);
+  try{ AP.lock&&AP.lock.release(); }catch(e){} AP.lock=null; $("#autoPin").checked=false; apShow(); }
+$("#autoPin").onchange=e=>e.target.checked?apStart():apStop();
+apShow();
+
+function fillDraft(r){
+  if(!r) return; resetForm(); F.draftId=r.id;
+  setLoc(r.lat,r.lon,r.gps_accuracy_m,r.auto?"auto_quick_gps":"quick_gps"); $("#observed_at").value=r.observed_at; F._dtSet=true; dtNote();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function dtNote(){
+  const v=$("#observed_at").value; if(!v){ note("#dtNote","",""); return; }
+  const d=new Date(v), days=Math.floor((Date.now()-d.getTime())/86400000);
+  if(d.getTime()>Date.now()+3600000) note("#dtNote","bad",t("future"));
+  else if(days>=1) note("#dtNote",days>30?"warn":"info",t("back")(days)+(days>30?"<br>"+t("oldNeed"):""));
+  else note("#dtNote","","");
+}
+$("#observed_at").addEventListener("change",dtNote); $("#observed_at").addEventListener("input",dtNote);
+
 /* ---------- photos ---------- */
 $("#camBtn").onclick=()=>$("#cam").click(); $("#galBtn").onclick=()=>$("#gal").click();
 ["#cam","#gal"].forEach(s=>$(s).onchange=e=>addPhotos([...e.target.files]));
@@ -227,7 +362,7 @@ async function addPhotos(files){
   for(const f of files){ if(F.photos.length>=6) break;
     try{ if(window.exifr){ const ex=await exifr.parse(f,{gps:true,pick:["DateTimeOriginal","latitude","longitude"]}).catch(()=>null);
         if(ex&&ex.latitude&&F.lat==null){ setLoc(ex.latitude,ex.longitude,null,"exif"); note("#locNote","ok",t("exif")); }
-        if(ex&&ex.DateTimeOriginal&&!F._dtSet){ const d=new Date(ex.DateTimeOriginal); $("#observed_at").value=localIso(d); } } }catch(e){}
+        if(ex&&ex.DateTimeOriginal&&!F._dtSet){ const d=new Date(ex.DateTimeOriginal); $("#observed_at").value=localIso(d); dtNote(); } } }catch(e){}
     F.photos.push(await shrink(f)); }
   renderPhotos();
 }
@@ -258,36 +393,81 @@ async function send(rec){
   }
   const {photos,keepPhotos,created,sent,editId,...data}=rec;
   data.photos=names; data.observed_at=new Date(rec.observed_at).toISOString();
-  if(rec.editId){ const {error}=await sb.from("field_plots").update({...data,id:undefined,source:undefined,device:undefined,officer:undefined,agency:undefined}).eq("id",rec.editId); if(error) throw error; }
+  if(rec.editId){ const {data:got,error}=await sb.from("field_plots").update({...data,id:undefined,source:undefined,device:undefined,officer:undefined,agency:undefined}).eq("id",rec.editId).select("id");
+    if(error) throw error; if(!got||!got.length) throw new Error("NO_RIGHT"); }
   else { const {error}=await sb.from("field_plots").upsert({...data,user_id:uid},{onConflict:"id",ignoreDuplicates:true}); if(error) throw error; }
   return true;
 }
 let syncing=false;
-async function sync(){ if(syncing||!navigator.onLine) return; syncing=true;
-  for(const rec of await qAll()){ if(rec.sent) continue; try{ await send(rec); await qDel(rec.id); }catch(e){ if(e.message==="auth") break; } }
+async function sync(){ if(syncing||!navigator.onLine) return; syncing=true;   // drafts (quick pins) wait for the officer
+  for(const rec of await qAll()){ if(rec.sent||rec.draft) continue; try{ await send(rec); await qDel(rec.id); }catch(e){ if(e.message==="auth") break; } }
   syncing=false; net(); loadMine(); }
-async function net(){ const p=(await qAll()).filter(r=>!r.sent).length; const e=$("#net");
-  e.textContent=(navigator.onLine?t("on"):t("off"))+(p?` · ${t("pend")(p)}`:""); e.classList.toggle("off",!navigator.onLine||p>0); }
+async function net(){ const p=(await qAll()).filter(r=>!r.sent&&!r.draft).length; const e=$("#net");
+  e.textContent=(navigator.onLine?t("on"):t("off"))+(p?` · ${t("pend")(p)}`:"");
+  e.classList.toggle("on",navigator.onLine&&!p); e.classList.toggle("off",!navigator.onLine||p>0); }
 window.addEventListener("online",sync); window.addEventListener("offline",net); $("#syncBtn").onclick=sync;
 let MINE=[];
+// "My records" holds only what still needs the officer: not sent, pending review, or returned.
+// Approved records leave the list (they are locked anyway) and are read on demand, 20 at a time,
+// from "Approved history", so the phone never has to hold years of records.
+let NAPPR=0;
+async function thumbs(rows){ const sb=NFAuth.sb; const paths=rows.map(r=>r.photos&&r.photos[0]).filter(Boolean);
+  if(!paths.length) return; const {data:u}=await sb.storage.from("field-photos").createSignedUrls(paths,3600);
+  const m={}; (u||[]).forEach(x=>m[x.path]=x.signedUrl); rows.forEach(r=>r._thumb=r.photos&&m[r.photos[0]]); }
 async function loadMine(){
   const sb=NFAuth.sb; if(!sb||!navigator.onLine) return;
   const {data:{session}}=await sb.auth.getSession(); if(!session) return;
-  const {data}=await sb.from("field_plots").select("*").eq("user_id",session.user.id).is("deleted_at",null).order("observed_at",{ascending:false}).limit(50);
-  MINE=data||[];
-  const paths=MINE.map(r=>r.photos&&r.photos[0]).filter(Boolean);
-  if(paths.length){ const {data:u}=await sb.storage.from("field-photos").createSignedUrls(paths,3600); const m={}; (u||[]).forEach(x=>m[x.path]=x.signedUrl); MINE.forEach(r=>r._thumb=m[r.photos[0]]); }
+  const base=()=>sb.from("field_plots").select("*").eq("user_id",session.user.id).is("deleted_at",null);
+  let {data,error}=await base().in("review_status",["pending","rejected"]).order("observed_at",{ascending:false}).limit(300);
+  if(error){ ({data}=await base().order("observed_at",{ascending:false}).limit(50)); NAPPR=0; }   // before field_governance.sql
+  else { const {count}=await sb.from("field_plots").select("id",{count:"exact",head:true}).eq("user_id",session.user.id).is("deleted_at",null).eq("review_status","approved"); NAPPR=count||0; }
+  MINE=data||[]; await thumbs(MINE);
+  $("#hist").style.display=NAPPR?"block":"none"; $("#histSum").textContent=t("histT")(NAPPR);
   renderList();
 }
+const H={rows:[],page:0,done:false};
+async function loadHist(reset){
+  const sb=NFAuth.sb; if(!sb||!navigator.onLine){ $("#histList").innerHTML=`<div style="color:var(--muted)">${t("onlineOnly")}</div>`; return; }
+  const {data:{session}}=await sb.auth.getSession(); if(!session) return;
+  if(reset) Object.assign(H,{rows:[],page:0,done:false});
+  let q=sb.from("field_plots").select("*").eq("user_id",session.user.id).is("deleted_at",null).eq("review_status","approved");
+  const m=$("#histM").value; if(m){ const [y,mo]=m.split("-").map(Number); const e=new Date(Date.UTC(y,mo,1)).toISOString().slice(0,10);
+    q=q.gte("observed_at",`${m}-01T00:00:00+07:00`).lt("observed_at",`${e}T00:00:00+07:00`); }
+  const {data}=await q.order("observed_at",{ascending:false}).range(H.page*20,H.page*20+19);
+  const rows=data||[]; await thumbs(rows); H.rows.push(...rows); H.page++; H.done=rows.length<20;
+  $("#histList").innerHTML=H.rows.length?H.rows.map(r=>`<div class="it">${r._thumb?`<img src="${r._thumb}">`:`<img>`}
+    <div style="flex:1;min-width:0"><b>${t("stName")[r.status]||r.status}</b> · ${String(r.observed_at).replace("T"," ").slice(0,10)}<br>
+    <span style="color:var(--muted)">${(+r.lat).toFixed(5)}, ${(+r.lon).toFixed(5)}</span></div><span class="chip ok">✓ ${t("rvOk")}</span></div>`).join("")
+    :`<div style="color:var(--muted)">${t("empty")}</div>`;
+  $("#histMore").style.display=H.done?"none":"block";
+}
+$("#hist").addEventListener("toggle",()=>{ if($("#hist").open&&!H.rows.length) loadHist(true); });
+$("#histM").onchange=()=>loadHist(true); $("#histAll").onclick=()=>{ $("#histM").value=""; loadHist(true); }; $("#histMore").onclick=()=>loadHist(false);
+let LASTID=null;
+function canChange(r){ const role=(NFAuth.profile||{}).role; return r.review_status!=="approved"||role==="admin"||role==="researcher"; }
+function chip(r){ const v=r.review_status||"approved";
+  return v==="approved"?`<span class="chip ok">✓ ${t("rvOk")}</span>`:v==="rejected"?`<span class="chip rej">↩ ${t("rvRej")}</span>`:`<span class="chip pend">⏳ ${t("rvPend")}</span>`; }
 async function renderList(){
-  const pend=(await qAll()).filter(r=>!r.sent);
-  const it=(r,thumb,badge,btns)=>`<div class="it">${thumb?`<img src="${thumb}">`:`<img>`}
-    <div style="flex:1"><b>${{burned:t("sB"),active:t("sA"),unburned:t("sU")}[r.status]}</b> · ${String(r.observed_at).replace("T"," ").slice(0,16)}<br><span style="color:var(--muted)">${(+r.lat).toFixed(5)}, ${(+r.lon).toFixed(5)}</span></div>${badge}${btns}</div>`;
-  const html=pend.map(r=>it(r,r.photos&&r.photos[0]?URL.createObjectURL(r.photos[0]):"",`<span class="dot" style="background:#f59e0b"></span><span style="font-size:12px">${t("wait")}</span>`,""))
-    .concat(MINE.map(r=>it(r,r._thumb,"",`<button class="ib" style="background:#f1ebe3;color:var(--ink)" data-e="${r.id}">${t("edit")}</button><button class="ib" style="background:#fee2e2;color:#991b1b" data-d="${r.id}">${t("del")}</button>`)));
-  $("#list").innerHTML=html.length?html.join(""):`<div style="color:var(--muted)">${t("empty")}</div>`;
+  const Qall=await qAll(), pend=Qall.filter(r=>!r.sent&&!r.draft), drafts=Qall.filter(r=>r.draft).sort((a,b)=>b.created-a.created);
+  const it=(r,thumb,right,extra="")=>`<div class="it${r.id===LASTID?" new":""}">${thumb?`<img src="${thumb}">`:`<img>`}
+    <div style="flex:1;min-width:0"><b>${t("stName")[r.status]||r.status}</b> · ${String(r.observed_at).replace("T"," ").slice(0,16)}<br>
+    <span style="color:var(--muted)">${(+r.lat).toFixed(5)}, ${(+r.lon).toFixed(5)}</span>${extra}</div>${right}</div>`;
+  const btn=(r)=>canChange(r)
+    ?`<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${chip(r)}<div style="display:flex;gap:4px"><button class="ib" style="background:#f1ebe3;color:var(--ink)" data-e="${r.id}">${t("edit")}</button><button class="ib" style="background:#fee2e2;color:#991b1b" data-d="${r.id}">${t("del")}</button></div></div>`
+    :`<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end" title="${t("lockedT")}">${chip(r)}<span style="font-size:11.5px;color:var(--muted)">${t("locked")}</span></div>`;
+  const seq=[...drafts].sort((a,b)=>a.created-b.created); drafts.forEach(r=>r._n=seq.indexOf(r)+1);
+  draftMarkers(seq);
+  const dh=drafts.map(r=>`<div class="it"><div style="width:44px;height:44px;border-radius:8px;background:#0369a1;color:#fff;display:grid;place-items:center;font-weight:700;flex:none">${r._n}</div><div style="flex:1;min-width:0"><b>${r.auto?"🛰️":"📌"} ${t("draft")} ${r._n}</b> · ${String(r.observed_at).replace("T"," ").slice(0,16)}<br><span style="color:var(--muted)">${(+r.lat).toFixed(5)}, ${(+r.lon).toFixed(5)}${r.gps_accuracy_m?` · ±${r.gps_accuracy_m} m`:""}</span></div>
+    <div style="display:flex;gap:4px"><button class="ib" style="background:var(--ember)" data-f="${r.id}">${t("fill")}</button><button class="ib" style="background:#fee2e2;color:#991b1b" data-x="${r.id}">✕</button></div></div>`);
+  const html=dh.concat(pend.map(r=>it(r,r.photos&&r.photos[0]?URL.createObjectURL(r.photos[0]):"",`<span class="chip q">⇡ ${t("rvQ")}</span>`))
+    ).concat(MINE.map(r=>it(r,r._thumb,btn(r),r.review_status==="rejected"&&r.review_note?`<br><span style="color:#991b1b;font-size:12px">↩ ${String(r.review_note).replace(/</g,"&lt;")}</span>`:"")));
+  const c=k=>MINE.filter(r=>(r.review_status||"approved")===k).length;
+  const sum=(MINE.length||NAPPR||drafts.length)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="chip pend">⏳ ${c("pending")}</span><span class="chip ok">✓ ${NAPPR}</span>${c("rejected")?`<span class="chip rej">↩ ${c("rejected")}</span>`:""}${pend.length?`<span class="chip q">⇡ ${pend.length}</span>`:""}${drafts.length?`<span class="chip" style="background:#e0f2fe;color:#075985">${t("drafts")(drafts.length)}</span>`:""}</div>`:"";
+  $("#list").innerHTML=html.length?sum+html.join(""):`<div style="color:var(--muted)">${t("empty")}</div>`;
   $$("#list [data-e]").forEach(b=>b.onclick=()=>startEdit(MINE.find(r=>r.id===b.dataset.e)));
   $$("#list [data-d]").forEach(b=>b.onclick=()=>delRec(b.dataset.d));
+  $$("#list [data-f]").forEach(b=>b.onclick=()=>fillDraft(drafts.find(r=>r.id===b.dataset.f)));
+  $$("#list [data-x]").forEach(b=>b.onclick=async()=>{ if(confirm(t("delQ"))){ await qDel(b.dataset.x); renderList(); } });
 }
 function startEdit(r){
   if(!navigator.onLine){ toast(t("onlineOnly")); return; }
@@ -303,31 +483,74 @@ function startEdit(r){
 }
 async function delRec(id){
   if(!navigator.onLine){ toast(t("onlineOnly")); return; } if(!confirm(t("delQ"))) return;
-  const {error}=await NFAuth.sb.from("field_plots").update({deleted_at:new Date().toISOString()}).eq("id",id);
-  if(error){ toast(error.message); return; } toast(t("deleted")); loadMine();
+  const {data:got,error}=await NFAuth.sb.from("field_plots").update({deleted_at:new Date().toISOString()}).eq("id",id).select("id");
+  if(error){ toast(errText(error)); return; } if(!got||!got.length){ toast(t("noRight"),4000); return; } toast(t("deleted")); loadMine();
 }
 function resetForm(){
-  Object.assign(F,{photos:[],status:"",severity:"",fire_type:"",land_use:"",editId:null,keepPhotos:[]}); $$(".opt").forEach(o=>o.classList.remove("on"));
+  Object.assign(F,{photos:[],status:"",severity:"",fire_type:"",land_use:"",editId:null,keepPhotos:[],draftId:null}); note("#dtNote","",""); $$(".opt").forEach(o=>o.classList.remove("on"));
   ["#note","#area_rai","#fuel"].forEach(s=>$(s).value=""); $("#observed_at").value=localIso(new Date()); F._dtSet=false; renderPhotos();
   $("#editBanner").style.display="none"; $("#saveBtn").textContent=t("save"); $$("#langSel .opt").forEach(o=>o.classList.toggle("on",o.dataset.v===LANG));
 }
 
 /* ---------- save ---------- */
+function errText(e){ const m=String((e&&e.message)||e||"");
+  if(m.includes("DUPLICATE_POINT")) return t("dDupP");
+  if(m.includes("NO_RIGHT")||m.includes("row-level security")||m.includes("REVIEW_NOT_ALLOWED")) return t("noRight");
+  return m; }
+function showDone(kind,title,msg,rec,again){
+  $("#doneIc").className="ic "+kind;
+  $("#doneIc").innerHTML=kind==="ok"?'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+    :kind==="q"?'<svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg>'
+    :'<svg viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.5"/></svg>';
+  $("#doneT").textContent=title; $("#doneP").textContent=msg;
+  $("#doneSum").innerHTML=rec?`<b>${t("stName")[rec.status]||("📌 "+t("draft"))}</b> · ${String(rec.observed_at).replace("T"," ").slice(0,16)}<br>${(+rec.lat).toFixed(5)}, ${(+rec.lon).toFixed(5)}${rec.photos&&rec.photos.length?` · 📷 ${rec.photos.length}`:""}`:"";
+  $("#doneSum").style.display=rec?"block":"none";
+  $("#doneBtn").textContent=kind==="bad"?t("close"):t("newPt");
+  const b2=$("#done2"); b2.style.display=again?"block":"none"; if(again){ b2.textContent=t("editOld"); b2.onclick=()=>{ $("#done").classList.remove("on"); again(); }; }
+  $("#done").classList.add("on"); if(navigator.vibrate) navigator.vibrate(kind==="ok"?40:[60,60,60]);
+}
+$("#doneBtn").onclick=()=>{ $("#done").classList.remove("on"); };
+const dayOf=v=>{ const d=new Date(v); return isNaN(d)?"":localIso(d).slice(0,10); };
+async function findDup(rec){       // same person, same day, within ~30 m (the database checks this too)
+  let srv=[];
+  try{ if(navigator.onLine&&NFAuth.sb){ const {data:{session}}=await NFAuth.sb.auth.getSession();
+    if(session){ const {data}=await NFAuth.sb.from("field_plots").select("*").eq("user_id",session.user.id).is("deleted_at",null)
+      .gte("lat",rec.lat-0.0003).lte("lat",rec.lat+0.0003).gte("lon",rec.lon-0.0003).lte("lon",rec.lon+0.0003).limit(20); srv=data||[]; } } }catch(e){}
+  const all=[...MINE,...srv,...(await qAll()).filter(r=>!r.sent&&!r.draft)];
+  return all.find(r=>r.id!==rec.id&&r.id!==rec.editId&&!r.deleted_at&&dayOf(r.observed_at)===dayOf(rec.observed_at)
+    &&Math.abs(r.lat-rec.lat)<0.0003&&Math.abs(r.lon-rec.lon)<0.0003);
+}
+let SAVING=false;
 $("#saveBtn").onclick=async()=>{
+  if(SAVING) return;
   if(F.lat==null){ toast(t("needLoc")); window.scrollTo({top:0,behavior:"smooth"}); return; }
   if(!F.status){ toast(t("needSt")); $("#status").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  { const d=new Date($("#observed_at").value), days=(Date.now()-d.getTime())/86400000;
+    if(d.getTime()>Date.now()+3600000){ toast(t("future"),4000); $("#observed_at").scrollIntoView({block:"center"}); return; }
+    if(days>30&&!$("#note").value.trim()){ toast(t("oldNeed"),5000); $("#note").focus(); return; } }
   const P=NFAuth.profile||{};
-  const rec={id:F.editId||(crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)),
+  const rec={id:F.editId||F.draftId||(crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(36).slice(2)),
     editId:F.editId||null,keepPhotos:F.keepPhotos||[],
     lat:F.lat,lon:F.lon,gps_accuracy_m:F.acc,source:EMBED?"desktop":(F.src==="gps"?"mobile_gps":"mobile_"+(F.src||"manual")),
     officer:P.full_name||"",agency:P.agency||"",status:F.status,severity:F.severity,fire_type:F.fire_type,land_use:F.land_use,
     fuel:$("#fuel").value,area_rai:$("#area_rai").value?+$("#area_rai").value:null,note:$("#note").value.trim(),
     observed_at:$("#observed_at").value,device:navigator.userAgent.slice(0,120),photos:F.photos,created:Date.now()};
-  $("#saveBtn").disabled=true;
-  try{ await send(rec); rec.sent=true; toast(rec.editId?t("updated"):t("saved")); if(EMBED) parent.postMessage({type:"plot-saved"},"*"); }
-  catch(e){ if(rec.editId){ toast(e.message||t("onlineOnly")); $("#saveBtn").disabled=false; return; } rec.sent=false; toast(t("queued"),4000); }
-  if(!rec.sent) await qPut(rec);
-  resetForm(); $("#saveBtn").disabled=false; net(); loadMine(); renderList(); window.scrollTo({top:0,behavior:"smooth"});
+  if(!rec.editId){ const d=await findDup(rec);
+    if(d){ showDone("bad",t("dDupT"),t("dDupP"),d,(d.review_status&&d.review_status!=="approved")?()=>startEdit(d):null); return; } }
+  SAVING=true; const sb=$("#saveBtn"); sb.disabled=true; sb.textContent=t("saving");
+  let kind="ok";
+  try{ await send(rec); rec.sent=true; if(EMBED) parent.postMessage({type:"plot-saved"},"*"); }
+  catch(e){
+    const m=String((e&&e.message)||e);
+    if(rec.editId||m.includes("DUPLICATE_POINT")||m.includes("row-level")||m.includes("NO_RIGHT")){
+      SAVING=false; sb.disabled=false; sb.textContent=rec.editId?t("update"):t("save");
+      const dup=m.includes("DUPLICATE_POINT");
+      showDone("bad",dup?t("dDupT"):t("dErrT"),errText(e),null); return; }
+    rec.sent=false; kind="q"; await qPut(rec);
+  }
+  showDone(kind,kind==="q"?t("dQT"):rec.editId?t("dUpT"):t("dOkT"),kind==="q"?t("dQP"):rec.editId?t("dUpP"):t("dOkP"),rec);
+  if(F.draftId&&kind==="ok") await qDel(F.draftId);      // a queued record (kind q) already replaced the draft
+  LASTID=rec.id; resetForm(); SAVING=false; sb.disabled=false; net(); await loadMine(); renderList(); window.scrollTo({top:0,behavior:"smooth"});
 };
 
 /* ---------- settings ---------- */

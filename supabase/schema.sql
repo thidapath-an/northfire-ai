@@ -19,14 +19,18 @@ create table if not exists public.profiles (
   created_at  timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists requested_role text not null default 'officer';
+
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, email, full_name, agency, consent_at)
+  insert into public.profiles (id, email, full_name, agency, consent_at, requested_role)
   values (new.id, new.email,
           coalesce(new.raw_user_meta_data->>'full_name', ''),
           coalesce(new.raw_user_meta_data->>'agency', ''),
-          nullif(new.raw_user_meta_data->>'consent_at', '')::timestamptz);
+          nullif(new.raw_user_meta_data->>'consent_at', '')::timestamptz,
+          -- only officer or researcher can be asked for; admin is never self-requested
+          case when new.raw_user_meta_data->>'requested_role' = 'researcher' then 'researcher' else 'officer' end);
   return new;
 end $$;
 
@@ -61,7 +65,10 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'admin only'; end if;
   if new_role not in ('officer','researcher','admin') then raise exception 'bad role'; end if;
-  update profiles set role = new_role, approved = new_approved where id = uid;
+  -- any decision by an admin closes the sign-up request (approve = researcher, decline = officer)
+  update profiles set role = new_role, approved = new_approved,
+         requested_role = case when new_role = 'admin' then requested_role else new_role end
+   where id = uid;
 end $$;
 grant execute on function public.admin_set_user(uuid, text, boolean) to authenticated;
 
@@ -153,3 +160,23 @@ create policy "photos: delete own folder" on storage.objects for delete
 
 -- ---------- after your first sign-up, make yourself admin (edit the e-mail) ----------
 -- update public.profiles set role = 'admin', approved = true where email = 'you@up.ac.th';
+
+-- ============================================================ reference point library (คลังจุดอ้างอิง)
+-- Every interpreter answer is kept here, so later analyses of the same period reuse it
+-- and deep-learning datasets can be exported. Written by the server (secret key) only.
+create table if not exists public.ref_points (
+  key text primary key,                       -- job|tag|pid|interpreter
+  job_id text not null, tag text not null, year int, period text, sensor text,
+  pre_start date, pre_end date, post_start date, post_end date,
+  lat double precision not null, lon double precision not null,
+  label text not null check (label in ('burned','unburned','unsure')),
+  map_burned int, map_severity int,
+  interpreter uuid, interpreter_name text,
+  source text not null default 'interpretation',
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index if not exists ref_points_tag on public.ref_points(tag);
+create index if not exists ref_points_ll on public.ref_points(lat, lon);
+alter table public.ref_points enable row level security;
+drop policy if exists "ref_points: approved read" on public.ref_points;
+create policy "ref_points: approved read" on public.ref_points for select using (public.is_approved());

@@ -8,6 +8,8 @@ if [ ! -d ".venv" ]; then
   python3 -m venv .venv && source .venv/bin/activate && pip install -q --upgrade pip && pip install -q -r requirements.txt
 else
   source .venv/bin/activate
+  # install anything new in requirements.txt (quick when nothing changed)
+  pip install -q -r requirements.txt || echo "⚠️  ติดตั้งไลบรารีไม่ครบ ลองรัน: source .venv/bin/activate && pip install -r requirements.txt"
 fi
 
 export GEE_PROJECT="${GEE_PROJECT:-ee-thidapath}"

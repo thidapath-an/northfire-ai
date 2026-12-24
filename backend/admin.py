@@ -54,6 +54,7 @@ def area_by_units(tif, units: dict, key_fields: list[str], class_names: list[str
     for k, f in enumerate(feats, start=1):
         p = f["properties"]
         rows.append({**{kf: p.get(kf) for kf in key_fields},
+                     **{f"{kf}_th": p.get(f"{kf}_th") for kf in key_fields if p.get(f"{kf}_th")},
                      "unit_area_ha": round(float(p.get("area_ha") or 0), 1),
                      **{f"ha_{c}": round(float(cls[k, j]) * px_ha, 2) for j, c in enumerate(class_names)},
                      "ha_burned_auto": round(float(brn[k]) * px_ha, 2)})

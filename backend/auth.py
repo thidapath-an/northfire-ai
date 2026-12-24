@@ -20,7 +20,9 @@ def token_profile(authorization: str) -> dict:
     r = requests.get(f"{C.SUPABASE_URL}/auth/v1/user", timeout=10,
                      headers={"apikey": C.SUPABASE_ANON_KEY, "Authorization": f"Bearer {token}"})
     if r.status_code != 200:
-        raise HTTPException(401, "session expired, please sign in again")
+        # keep Supabase's own reason in the server log, so a wrong key in .env is easy to tell apart
+        print(f"[auth] Supabase rejected the token: HTTP {r.status_code} {r.text[:200]}", flush=True)
+        raise HTTPException(401, f"session expired, please sign in again (Supabase {r.status_code})")
     rows = supa.select("profiles", {"id": f"eq.{r.json()['id']}", "select": "*"})
     if not rows:
         raise HTTPException(404, "profile not found")

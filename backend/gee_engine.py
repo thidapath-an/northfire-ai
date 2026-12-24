@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -43,6 +44,8 @@ def init_ee() -> None:
         creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine",
                                                "https://www.googleapis.com/auth/cloud-platform"])
         ee.Initialize(creds, project=project)
+    # A stuck Earth Engine request must fail visibly instead of hanging the run forever
+    ee.data.setDeadline(300_000)
 
 
 # ---------------------------------------------------------------- AOI
@@ -82,7 +85,6 @@ ADMIN_SOURCES = {
     # level: [(asset, filter field, filter value, name field, label), ...] first one that works is used
     "district": [("WM/geoLab/geoBoundaries/600/ADM2", "shapeGroup", "THA", "shapeName", "geoBoundaries v6 ADM2"),
                  ("FAO/GAUL/2015/level2", "ADM0_NAME", "Thailand", "ADM2_NAME", "FAO GAUL 2015 level 2")],
-    "subdistrict": [("WM/geoLab/geoBoundaries/600/ADM3", "shapeGroup", "THA", "shapeName", "geoBoundaries v6 ADM3")],
 }
 
 
@@ -104,10 +106,71 @@ def admin_units(level: str, aoi) -> tuple:
 
 
 def boundary_label() -> str:
-    return _resolve_boundaries()["label"]
+    import boundaries as BD
+    if BD.available():
+        return BD.LABEL
+    return "geoBoundaries v6 ADM2 (provinces = union of their districts)" if _derived() else _resolve_boundaries()["label"]
+
+
+_DER: dict = {}
+
+
+def _simplify(d: dict) -> dict:
+    """Full-resolution outlines hold hundreds of thousands of vertices: every Earth Engine request that carries
+    the AOI then becomes very slow. ~50 m (provinces) / ~30 m (districts) keeps edges shared and maps unchanged."""
+    from shapely.geometry import mapping, shape
+    for lvl, tol in (("adm1", 0.0005), ("adm2", 0.0003)):
+        for f in d.get(lvl, {}).get("features", []):
+            f["geometry"] = mapping(shape(f["geometry"]).simplify(tol, preserve_topology=True))
+    return d
+
+
+def _derived() -> dict | None:
+    """Without the official pack: build provinces by dissolving geoBoundaries districts, so province, district,
+    AOI and result rasters all share one set of edges. Cached on disk after the first build."""
+    if _DER:
+        return _DER
+    import json as _j
+    from pathlib import Path
+    from shapely.geometry import mapping, shape
+    from shapely.ops import unary_union
+    cache = Path(__file__).parent / "boundaries" / "cache_geob_adm12.json"
+    if cache.exists():
+        _DER.update(_simplify(_j.loads(cache.read_text())))
+        return _DER
+    try:
+        import admin as AD
+        b = _resolve_boundaries()
+        prov = (b["fc"].filter(ee.Filter.inList(b["field"], list(b["map"])))
+                .map(lambda f: ee.Feature(f.geometry().simplify(200), {"province": ee.Dictionary(b["map"]).get(f.get(b["field"]))})))
+        prov_gj = prov.getInfo()
+        dist = (ee.FeatureCollection("WM/geoLab/geoBoundaries/600/ADM2").filter(ee.Filter.eq("shapeGroup", "THA"))
+                .filterBounds(prov.geometry())
+                .map(lambda f: ee.Feature(f.geometry(), {"district": f.get("shapeName"),
+                                                       "area_ha": f.geometry().area(10).divide(1e4)}))).getInfo()
+        dist = AD.attach_parent(dist, prov_gj, ["province"])
+        out = {"type": "FeatureCollection", "features": []}
+        for pv in sorted({f["properties"]["province"] for f in dist["features"]}):
+            fs = [f for f in dist["features"] if f["properties"]["province"] == pv]
+            g = unary_union([shape(f["geometry"]).buffer(0) for f in fs]).buffer(0)
+            out["features"].append({"type": "Feature", "geometry": mapping(g),
+                                    "properties": {"province": pv, "area_ha": round(sum(f["properties"]["area_ha"] for f in fs), 1)}})
+        _DER.update(_simplify({"adm1": out, "adm2": dist}))
+        cache.parent.mkdir(exist_ok=True)
+        cache.write_text(_j.dumps(_DER))
+        return _DER
+    except Exception as e:  # noqa: BLE001
+        print("derived boundaries failed, using ADM1 as is:", e)
+        return None
 
 
 def provinces_fc(names: list[str]) -> ee.FeatureCollection:
+    import boundaries as BD
+    src = BD.subset(1, names) if BD.available() else ({"features": [f for f in _derived()["adm1"]["features"]
+                                                                   if f["properties"]["province"] in names]} if _derived() else None)
+    if src:
+        return ee.FeatureCollection([ee.Feature(ee.Geometry(f["geometry"]), {"province": f["properties"]["province"]})
+                                     for f in src["features"]])
     b = _resolve_boundaries()
     raws = [r for r, k in b["map"].items() if k in names]
     lut = ee.Dictionary(b["map"])
@@ -118,9 +181,33 @@ def provinces_fc(names: list[str]) -> ee.FeatureCollection:
 
 def province_geojson(names: list[str]) -> dict:
     """Boundaries for local point-in-polygon and map display (light simplification only)."""
+    import boundaries as BD
+    if BD.available():
+        return BD.subset(1, names)
+    if _derived():
+        return {"type": "FeatureCollection", "features": [f for f in _derived()["adm1"]["features"] if f["properties"]["province"] in names]}
     fc = provinces_fc(names).map(
         lambda f: f.set("area_ha", f.geometry().area(10).divide(1e4)).simplify(50))
     return fc.getInfo()
+
+
+def s1_change(aoi, pre, post) -> ee.Image:
+    """Sentinel-1 C-band radar change (post − pre, dB). Radar sees through smoke and cloud, and
+    burning lowers VH backscatter. Zero where no Sentinel-1 data exist (before 2015)."""
+    col = (ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi)
+           .filter(ee.Filter.eq("instrumentMode", "IW"))
+           .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VH"))
+           .select(["VV", "VH"]))
+    a, b = col.filterDate(pre[0], pre[1]), col.filterDate(post[0], post[1])
+    diff = b.median().subtract(a.median()).rename(["dVV", "dVH"])
+    zero = ee.Image.constant([0, 0]).rename(["dVV", "dVH"])
+    return ee.Image(ee.Algorithms.If(a.size().gt(0).And(b.size().gt(0)), diff, zero)).unmask(0).toFloat()
+
+
+def terrain() -> ee.Image:
+    """Elevation and slope (SRTM 30 m): steep shaded slopes look dark like burn scars."""
+    dem = ee.Image("USGS/SRTMGL1_003")
+    return ee.Image.cat([dem.rename("ELEV"), ee.Terrain.slope(dem).rename("SLOPE")]).toFloat()
 
 
 def burnable_mask() -> ee.Image:
@@ -142,28 +229,39 @@ def _s2(aoi, start, end, cs_th):
            .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 70))
            .linkCollection(cs, ["cs_cdf"])
            .map(lambda i: i.updateMask(i.select("cs_cdf").gte(cs_th))
-                .select(["B2", "B3", "B4", "B8", "B11", "B12"], ["BLUE", "GREEN", "RED", "NIR", "SWIR1", "SWIR2"])
+                .select(["B2", "B3", "B4", "B8A", "B11", "B12"], ["BLUE", "GREEN", "RED", "NIR", "SWIR1", "SWIR2"])  # B8A: narrow NIR, matches Landsat NIR for NBR
                 .divide(10000)))
     return col.median(), col.size()
 
 
+L_BANDS = ["BLUE", "GREEN", "RED", "NIR", "SWIR1", "SWIR2"]
+L_SRC = {  # Collection 2 Level 2 surface reflectance, same scaling for every mission
+    "LANDSAT/LC08/C02/T1_L2": ["SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7"],
+    "LANDSAT/LC09/C02/T1_L2": ["SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7"],
+    "LANDSAT/LE07/C02/T1_L2": ["SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7"],
+    "LANDSAT/LT05/C02/T1_L2": ["SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7"],
+}
+# QA_PIXEL bits: 1 dilated cloud, 2 cirrus (L8/9), 3 cloud, 4 cloud shadow, 5 snow
+L_QA_MASK = 0b111110
+
+
 def _landsat(aoi, start, end, _cs_th):
-    def prep(i):
-        qa = i.select("QA_PIXEL")
-        clear = qa.bitwiseAnd(0b11010).eq(0)  # dilated cloud, cloud, shadow
-        opt = i.select(["SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7"],
-                       ["BLUE", "GREEN", "RED", "NIR", "SWIR1", "SWIR2"]).multiply(0.0000275).add(-0.2)
-        return opt.updateMask(clear)
-    col = (ee.ImageCollection("LANDSAT/LC08/C02/T1_L2")
-           .merge(ee.ImageCollection("LANDSAT/LC09/C02/T1_L2"))
-           .filterBounds(aoi).filterDate(start, end)
-           .filter(ee.Filter.lt("CLOUD_COVER", 70)).map(prep))
+    def prep_for(bands):
+        def prep(i):
+            clear = i.select("QA_PIXEL").bitwiseAnd(L_QA_MASK).eq(0).And(i.select("QA_RADSAT").eq(0))
+            return i.select(bands, L_BANDS).multiply(0.0000275).add(-0.2).updateMask(clear)
+        return prep
+    col = None
+    for cid, bands in L_SRC.items():
+        c = (ee.ImageCollection(cid).filterBounds(aoi).filterDate(start, end)
+             .filter(ee.Filter.lt("CLOUD_COVER", 70)).map(prep_for(bands)))
+        col = c if col is None else col.merge(c)
     return col.median(), col.size()
 
 
 def pick_sensor(sensor: str, year: int) -> str:
     if sensor == "auto":
-        return "S2" if year >= S2_START_YEAR else "L8"
+        return "S2" if year >= S2_START_YEAR else ("L8" if year >= 2014 else "L57")
     return sensor
 
 
@@ -172,6 +270,7 @@ def indices(img):
         img.normalizedDifference(["NIR", "SWIR2"]).rename("NBR"),
         img.normalizedDifference(["NIR", "RED"]).rename("NDVI"),
         img.normalizedDifference(["NIR", "SWIR1"]).rename("NDWI"),
+        img.normalizedDifference(["SWIR1", "SWIR2"]).rename("NBR2"),
     ])
 
 
@@ -197,6 +296,22 @@ def fire_proxy(aoi, start, end, radius_m):
     return near.rename("near")
 
 
+def fire_history(aoi, year: int, n_years: int = 5, radius_m: int = 1000) -> ee.Image:
+    """FIREHIST = in how many of the n_years fire seasons (Jan–May) before `year` an active fire was
+    detected within radius_m (VIIRS VNP14A1 375 m→1 km daily, from 2012, plus MODIS Terra/Aqua MOD/MYD14A1).
+    Used only to stratify 'unburned' training samples, never as a model feature or a reference."""
+    proj = ee.ImageCollection("NASA/VIIRS/002/VNP14A1").first().select("FireMask").projection()
+    seasons = []
+    for y in range(year - n_years, year):
+        s, e = f"{y}-01-01", f"{y}-06-01"
+        col = (ee.ImageCollection("NASA/VIIRS/002/VNP14A1").filterBounds(aoi).filterDate(s, e).select("FireMask")
+               .merge(ee.ImageCollection("MODIS/061/MOD14A1").filterBounds(aoi).filterDate(s, e).select("FireMask"))
+               .merge(ee.ImageCollection("MODIS/061/MYD14A1").filterBounds(aoi).filterDate(s, e).select("FireMask")))
+        f = col.map(lambda i: i.gte(7)).max().unmask(0).setDefaultProjection(proj)
+        seasons.append(f.focalMax(radius=radius_m, units="meters").gt(0))
+    return ee.ImageCollection(seasons).sum().rename("FIREHIST").toFloat()
+
+
 def build_period(aoi, sensor, pre, post, cs_th, phenology_fix=True):
     fn = _s2 if sensor == "S2" else _landsat
     pre_img, n_pre = fn(aoi, pre[0], pre[1], cs_th)
@@ -217,7 +332,17 @@ def build_period(aoi, sensor, pre, post, cs_th, phenology_fix=True):
     dndvi = a.select("NDVI").subtract(b.select("NDVI")).rename("dNDVI")
     stack = (ee.Image.cat([rbr, dnbr, dndvi,
                            a.select("NBR").rename("NBRpre"),
-                           b.select("NDWI").rename("NDWIpost")])
+                           b.select("NDWI").rename("NDWIpost"),
+                           a.select("NBR2").subtract(b.select("NBR2")).rename("dNBR2"),
+                           b.select("NBR").rename("NBRpost"),
+                           post_img.select("SWIR2").rename("SWIR2post"),
+                           # extra evidence for the AI models (same for Sentinel-2 and Landsat)
+                           post_img.select("SWIR1").rename("SWIR1post"),
+                           a.select("NDVI").rename("NDVIpre"),
+                           a.select("NDWI").subtract(b.select("NDWI")).rename("dNDWI"),
+                           terrain().select(["ELEV", "SLOPE"]),
+                           s1_change(aoi, pre, post),
+                           lulc3().rename("LC")])
              .updateMask(burnable_mask()).clip(aoi).toFloat())
     sev = classify(stack.select("RBR"))
     near500 = fire_proxy(aoi, pre[1], post[0], 750)
@@ -295,19 +420,26 @@ def download_geotiff(img: ee.Image, region: ee.Geometry, scale: int, out_path: P
 
     def fetch(i_xy):
         i, (x, y) = i_xy
+        p = tmp / f"t{i}.tif"
+        if p.exists() and p.stat().st_size > 0:          # already downloaded (retry of the stage)
+            return p
         cell = ee.Geometry.Rectangle([x, y, min(x + step, x1), min(y + step, y1)])
         if not region.intersects(cell, 10).getInfo():
             return None
-        url = img.clip(cell).getDownloadURL({"region": cell, "scale": scale,
-                                             "crs": "EPSG:32647", "format": "GEO_TIFF"})
-        p = tmp / f"t{i}.tif"
-        for attempt in range(3):
-            r = requests.get(url, timeout=600)
-            if r.ok:
-                break
-        r.raise_for_status()
-        p.write_bytes(r.content)
-        return p
+        last = None
+        for attempt in range(4):
+            try:   # a fresh URL each try; connect 15 s, at most 180 s without data
+                url = img.clip(cell).getDownloadURL({"region": cell, "scale": scale,
+                                                     "crs": "EPSG:32647", "format": "GEO_TIFF"})
+                r = requests.get(url, timeout=(15, 180))
+                if r.ok and r.content:
+                    p.write_bytes(r.content)
+                    return p
+                last = f"HTTP {r.status_code}"
+            except Exception as e:  # noqa: BLE001
+                last = str(e)[:150]
+            time.sleep(3 * (attempt + 1))
+        raise RuntimeError(f"tile {i} failed after 4 tries: {last}")
 
     done, paths = 0, []
     with ThreadPoolExecutor(workers) as ex:
@@ -380,9 +512,10 @@ def landsat_features(aoi, pre, post) -> tuple:
 
 
 def mcd_training_points(mcd, near2k, aoi, n_per_class, seed=3) -> list[dict]:
-    """Labels from MCD64A1 only: burned = interior burned pixels (1-pixel erosion);
+    """Labels from MCD64A1 only: burned = MCD64A1 burned pixels (no erosion: in northern Thailand
+    most scars are only 1-3 MODIS pixels wide, erosion removed nearly all of them);
     unburned = not burned and no VIIRS fire within 2 km. Sampled at 500 m (cheap)."""
-    core = mcd.focalMin(1, "square", "pixels")
+    core = mcd
     lab = (ee.Image(255).where(mcd.eq(0).And(near2k.eq(0)), 0).where(core.eq(1), 1)
            .rename("label").setDefaultProjection(mcd.projection()))
     lab = lab.updateMask(lab.neq(255))
@@ -401,6 +534,67 @@ def train_scar(feat: ee.Image, rows: list[dict]) -> ee.Image:
                                                  "label": int(r["label"])}) for r in rows])
     clf = ee.Classifier.smileRandomForest(numberOfTrees=100, seed=1).train(fc, "label", LFEAT)
     return feat.classify(clf).rename("scar_ai").toByte()
+
+
+# ---------------------------------------------------------------- model comparison
+MFEAT = ["RBR", "dNBR", "dNDVI", "NBRpre", "NDWIpost", "dNBR2", "NBRpost", "SWIR2post",
+         "SWIR1post", "NDVIpre", "dNDWI", "ELEV", "SLOPE", "LC", "dVV", "dVH"]
+MODELS = {
+    "rf":  ("Random Forest", lambda: ee.Classifier.smileRandomForest(numberOfTrees=200, minLeafPopulation=2, seed=1)),
+    "gtb": ("Gradient Boosting", lambda: ee.Classifier.smileGradientTreeBoost(numberOfTrees=80, shrinkage=0.05, seed=1)),
+    "svm": ("SVM (RBF)", lambda: ee.Classifier.libsvm(kernelType="RBF", gamma=1.0 / 16, cost=10)),
+    "cart": ("Decision Tree (CART)", lambda: ee.Classifier.smileCart(maxNodes=32)),
+}
+
+
+def _fc(rows, with_label=True):
+    return ee.FeatureCollection([ee.Feature(None, {**{k: float(r[k]) for k in MFEAT},
+                                                   **({"label": int(r["ref"])} if with_label else {})}) for r in rows])
+
+
+_SCALERS: dict = {}       # id(classifier) -> (means, sds) for models trained on standardised features
+
+
+def _standardise(rows, ms):
+    m, s = ms
+    return [{**r, **{f: (float(r[f]) - m[f]) / s[f] for f in MFEAT if r.get(f) is not None}} for r in rows]
+
+
+def compare_models(train_rows: list[dict], test_rows: list[dict]) -> dict:
+    """Train each classifier in Earth Engine on the calibration points and predict the held-out points.
+    SVM works on z-scored features (an RBF kernel on raw elevation in metres next to RBR near 0.1
+    predicts one class); the scaler is kept so the map is classified the same way.
+    Returns {key: (classifier, predictions)}; failures are skipped."""
+    import statistics as st
+    out = {}
+    tr, te = _fc(train_rows), _fc(test_rows, with_label=False)
+    vals = {f: [float(r[f]) for r in train_rows if r.get(f) is not None] for f in MFEAT}
+    ms = ({f: (st.fmean(v) if v else 0.0) for f, v in vals.items()},
+          {f: ((st.pstdev(v) or 1.0) if len(v) > 1 else 1.0) for f, v in vals.items()})
+    for k, (_, make) in MODELS.items():
+        try:
+            if k == "svm":
+                clf = make().train(_fc(_standardise(train_rows, ms)), "label", MFEAT)
+                pred = _fc(_standardise(test_rows, ms), with_label=False).classify(clf).aggregate_array("classification").getInfo()
+                _SCALERS[id(clf)] = ms
+            else:
+                clf = make().train(tr, "label", MFEAT)
+                pred = te.classify(clf).aggregate_array("classification").getInfo()
+            out[k] = (clf, [int(round(x)) for x in pred])
+        except Exception as e:  # noqa: BLE001
+            print("model", k, "failed:", e)
+    return out
+
+
+def classify_image(stack: ee.Image, clf) -> ee.Image:
+    """Classify the feature stack with a model from compare_models (applying its scaler, if any)."""
+    img = stack.select(MFEAT)
+    ms = _SCALERS.get(id(clf))
+    if ms:
+        m, s = ms
+        img = img.subtract(ee.Image.constant([m[f] for f in MFEAT]).rename(MFEAT)) \
+                 .divide(ee.Image.constant([s[f] for f in MFEAT]).rename(MFEAT))
+    return img.classify(clf)
 
 
 def outline(mask: ee.Image) -> ee.Image:

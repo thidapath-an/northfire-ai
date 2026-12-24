@@ -29,7 +29,7 @@ def update(table: str, match: dict, values: dict):
 
 def storage_put(bucket: str, path: str, data: bytes, content_type="application/octet-stream"):
     r = requests.post(f"{C.SUPABASE_URL}/storage/v1/object/{bucket}/{path}", data=data,
-                      headers=_h({"Content-Type": content_type, "x-upsert": "true"}), timeout=600)
+                      headers=_h({"Content-Type": content_type, "x-upsert": "true"}), timeout=(10, 120))
     r.raise_for_status()
 
 

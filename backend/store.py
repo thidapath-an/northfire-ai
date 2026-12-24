@@ -11,16 +11,29 @@ CT = {".json": "application/json", ".csv": "text/csv", ".tif": "image/tiff",
       ".zip": "application/zip", ".geojson": "application/geo+json"}
 
 
+MAX_MB = 45          # Supabase free plan refuses files over 50 MB
+
+
 def push(job_id: str, path: Path):
     if C.ENABLED and path.is_file():
+        if path.stat().st_size > MAX_MB * 1e6:
+            print(f"storage: skip {path.name} ({path.stat().st_size / 1e6:.0f} MB > {MAX_MB} MB)")
+            return
         supa.storage_put(BUCKET, f"{job_id}/{path.name}", path.read_bytes(),
                          CT.get(path.suffix, "application/octet-stream"))
 
 
 def push_dir(job_id: str, d: Path):
-    for f in sorted(d.iterdir()):
-        if f.is_file():
-            push(job_id, f)
+    """Upload in parallel; the ZIP repeats every other file, so it is left local (rebuilt on restore)."""
+    from concurrent.futures import ThreadPoolExecutor
+    files = [f for f in sorted(d.iterdir()) if f.is_file() and f.suffix != ".zip"]
+    with ThreadPoolExecutor(6) as ex:
+        def one(f):
+            try:
+                push(job_id, f)
+            except Exception as e:  # noqa: BLE001
+                print(f"storage: {f.name} not uploaded: {e}")
+        list(ex.map(one, files))
 
 
 def pull(job_id: str, d: Path) -> bool:

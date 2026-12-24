@@ -12,7 +12,11 @@
       again: "ตรวจสอบอีกครั้ง", out: "ออกจากระบบ", roleT: "บัญชีนี้ไม่มีสิทธิ์ใช้หน้านี้",
       roleD: "บัญชีเจ้าหน้าที่ภาคสนามใช้ได้ที่แอปภาคสนาม หากต้องการรันการวิเคราะห์ ให้ผู้ดูแลเปลี่ยนบทบาทเป็นนักวิจัย", toField: "ไปที่แอปภาคสนาม",
       needConsent: "กรุณายินยอมประกาศความเป็นส่วนตัว", needName: "กรุณากรอกชื่อ",
-      roles: { officer: "เจ้าหน้าที่", researcher: "นักวิจัย", admin: "ผู้ดูแล" } },
+      roles: { officer: "เจ้าหน้าที่ภาคสนาม", researcher: "นักวิจัย", admin: "ผู้ดูแลระบบ" },
+      roleAsk: "สมัครเพื่อใช้งานเป็น",
+      rqOff: "📱 เจ้าหน้าที่ภาคสนาม", rqOffD: "บันทึกจุดไฟ/รูปถ่ายด้วยแอปภาคสนาม · <b>ใช้ได้ทันที</b>",
+      rqRes: "🔬 นักวิจัย", rqResD: "รันการวิเคราะห์ แปลภาพ และดาวน์โหลดผล · <b>รอผู้ดูแลอนุมัติ</b> (ระหว่างรอใช้แอปภาคสนามได้)",
+      rqWaitT: "คำขอเป็นนักวิจัยรอการอนุมัติ", rqWaitD: "ผู้ดูแลระบบได้รับแจ้งแล้ว ระหว่างนี้ใช้แอปภาคสนามได้ตามปกติ" },
     en: { title: "Sign in to NorthFire-AI", in: "Sign in", up: "Create account", email: "E-mail", pw: "Password (8+ characters)",
       name: "Full name", agency: "Agency", agencyPh: "e.g. Phayao Forest Fire Control Station",
       consent: 'I consent to the collection and use of my personal data under the <a href="/privacy.html" target="_blank">privacy notice</a>',
@@ -22,7 +26,11 @@
       again: "Check again", out: "Sign out", roleT: "This account cannot use this page",
       roleD: "Field officer accounts use the field app. Ask an admin for the researcher role to run analyses", toField: "Open the field app",
       needConsent: "Please accept the privacy notice", needName: "Please enter your name",
-      roles: { officer: "Officer", researcher: "Researcher", admin: "Admin" } }
+      roles: { officer: "Officer", researcher: "Researcher", admin: "Admin" },
+      roleAsk: "Sign up as",
+      rqOff: "📱 Field officer", rqOffD: "Record fires and photos in the field app · <b>ready at once</b>",
+      rqRes: "🔬 Researcher", rqResD: "Run analyses, label images and download results · <b>needs admin approval</b> (field app works meanwhile)",
+      rqWaitT: "Researcher request waiting for approval", rqWaitD: "The administrators have been notified. Meanwhile you can use the field app" }
   };
   const lang = () => { try { return localStorage.getItem("nf_lang") || "th"; } catch (e) { return "th"; } };
   const t = k => T[lang()][k];
@@ -42,7 +50,9 @@
   #nfa .msg.err{background:#fef2f2;color:#991b1b}#nfa .msg.ok{background:#ecfdf3;color:#14532d}
   #nfa .ln{font-size:12.5px;text-align:right;margin-top:8px}#nfa a{color:#c2410c}
   #nfa .or{text-align:center;color:#a39486;font-size:12px;margin:12px 0 0}
-  #nfa .lang{position:absolute;top:16px;right:16px}#nfa .lang button{background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:5px 12px;margin-left:4px;cursor:pointer;font:inherit;font-size:12.5px}`;
+  #nfa .lang{position:absolute;top:16px;right:16px}#nfa .lang button{background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:5px 12px;margin-left:4px;cursor:pointer;font:inherit;font-size:12.5px}
+  .rq{display:grid;gap:8px;margin:4px 0 10px}.rqo{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1.5px solid #e7dccf;border-radius:10px;cursor:pointer;font-size:13px}
+  .rqo:has(input:checked){border-color:#c2410c;background:#fff7ed}.rqo input{margin-top:3px}.rqo small{display:block;color:#78716c;font-size:11.5px;margin-top:2px;line-height:1.45}`;
 
   function shell(html) {
     let el = document.getElementById("nfa");
@@ -72,7 +82,8 @@
     return new Promise(resolve => {
       const draw = () => {
         const el = shell(`<h2>${t("title")}</h2><div class="tb"><button data-m="in" class="${mode === "in" ? "on" : ""}">${t("in")}</button><button data-m="up" class="${mode === "up" ? "on" : ""}">${t("up")}</button></div>
-          ${mode === "up" ? `<label>${t("name")}</label><input type="text" id="a_name" autocomplete="name"><label>${t("agency")}</label><input type="text" id="a_ag" placeholder="${t("agencyPh")}">` : ""}
+          ${mode === "up" ? `<label>${t("name")}</label><input type="text" id="a_name" autocomplete="name"><label>${t("agency")}</label><input type="text" id="a_ag" placeholder="${t("agencyPh")}">
+          <label>${t("roleAsk")}</label><div class="rq">${["officer","researcher"].map((r,i)=>`<label class="rqo"><input type="radio" name="a_rq" value="${r}" ${i===0?"checked":""}><span><b>${t(i?"rqRes":"rqOff")}</b><small>${t(i?"rqResD":"rqOffD")}</small></span></label>`).join("")}</div>` : ""}
           <label>${t("email")}</label><input type="email" id="a_em" autocomplete="email"><label>${t("pw")}</label><input type="password" id="a_pw" autocomplete="${mode === "up" ? "new-password" : "current-password"}">
           ${mode === "up" ? `<div class="cb"><input type="checkbox" id="a_cs"><span>${t("consent")}</span></div>` : `<div class="ln"><a href="#" id="a_fg">${t("forgot")}</a></div>`}
           <button class="go" id="a_go">${mode === "up" ? t("up") : t("in")}</button>
@@ -94,7 +105,7 @@
             if (!el.querySelector("#a_cs").checked) return msg(el, "err", t("needConsent"));
             let data, error;
             try { ({ data, error } = await sb.auth.signUp({ email: em(), password: pw(), options: { emailRedirectTo: location.href,
-              data: { full_name: name, agency: el.querySelector("#a_ag").value.trim(), consent_at: new Date().toISOString() } } })); } catch (e) { error = e; }
+              data: { full_name: name, agency: el.querySelector("#a_ag").value.trim(), requested_role: (el.querySelector('input[name=a_rq]:checked')||{}).value || "officer", consent_at: new Date().toISOString() } } })); } catch (e) { error = e; }
             if (error) return msg(el, "err", nice(error));
             if (data.session) resolve(data.session); else msg(el, "ok", t("checkMail"));
           } else {
@@ -174,7 +185,8 @@
       }
       if (!profile.approved) { await block(t("pendT"), t("pendD")); continue; }
       if (opts.roles && !opts.roles.includes(profile.role)) {
-        const r = await block(t("roleT"), t("roleD"), `<a class="alt" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="/field">${t("toField")}</a>`);
+        const waiting = profile.requested_role === "researcher" && profile.role === "officer";
+        const r = await block(waiting ? t("rqWaitT") : t("roleT"), waiting ? t("rqWaitD") : t("roleD"), `<a class="alt" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="/field">${t("toField")}</a>`);
         continue;
       }
       close();

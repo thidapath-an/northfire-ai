@@ -1,0 +1,11 @@
+# files never uploaded to Google Cloud (keys, local data, caches)
+.gcloudignore
+.git
+.gitignore
+.venv
+**/__pycache__
+backend/jobs
+backend/data
+gee-key.json
+.env
+*.zip
