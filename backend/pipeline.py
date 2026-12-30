@@ -21,6 +21,7 @@ import supa
 import gee_engine as G
 import hotspots as H
 import cv as CV
+import prior as PR
 import store
 
 JOBS_DIR = Path(__file__).parent / "jobs"
@@ -218,6 +219,7 @@ def periods_for(year: int, mode: str, p: dict) -> list[dict]:
              "post": [f"{y}-{post_s}", f"{y}-{post_e}"]}]
 
 
+MIN_SHARE_X = 0.25   # a model map below a quarter of the visible-scar share is rejected (R41)
 # Label and plausibility rules (see the method note in the accuracy tab)
 RBR_SCAR = 0.10        # a "burned" training point must show at least low-severity change in the image
 RBR_CLEAR = 0.05       # an "unburned" training point: no hotspot within 1 km in the period AND no visible change
@@ -358,6 +360,19 @@ def _temporal_validation(job) -> dict | None:
     return out if out["by_year"] else None
 
 
+def _in_provinces(prov_gj, names, lon, lat) -> np.ndarray:
+    """True where (lon, lat) falls inside one of the named provinces (transfer test, R43)."""
+    from shapely.geometry import shape, Point
+    from shapely.ops import unary_union
+    from shapely.prepared import prep
+    feats = [f for f in prov_gj["features"]
+             if (f["properties"].get("province") or f["properties"].get("name") or f["properties"].get("shapeName")) in names]
+    if not feats:
+        return np.zeros(len(lon), bool)
+    u = prep(unary_union([shape(f["geometry"]) for f in feats]))
+    return np.array([u.contains(Point(float(x), float(y))) for x, y in zip(lon, lat)])
+
+
 def _field_block_test(lon, lat, size_km: float = 5.0) -> np.ndarray:
     """Deterministic block split on a grid as wide as the autocorrelation range: ~40% of blocks are test."""
     return CV.hold_blocks(lon, lat, size_km, 0.4)
@@ -380,7 +395,11 @@ def _field_for_period(job, tag, field_all, per, img_pts, block_km: float = 5.0):
         ev = ev.dropna(subset=G.MFEAT)
         ev["ref"] = f.ref.values[ev.pid.astype(int).values]
         ev["source"] = "field"
-        test = _field_block_test(ev.lon.values, ev.lat.values, block_km)
+        tp = job.params.get("test_provinces") or []
+        if tp:   # transfer test (R43): every report in the held-out provinces is test, the rest train
+            test = _in_provinces(job._prov_gj, tp, ev.lon.values, ev.lat.values)
+        else:
+            test = _field_block_test(ev.lon.values, ev.lat.values, block_km)
         job.say(f"[{tag}] field records this period: {len(ev)} usable "
                 f"({int((~test).sum())} train / {int(test.sum())} test, split by {block_km:.1f} km blocks)")
         return ev[~test].reset_index(drop=True), ev[test].reset_index(drop=True)
@@ -404,6 +423,7 @@ def run(job: Job, firms_files: list[bytes]):
         aoi = prov_fc.geometry().dissolve(100)
         job.say(f"AOI: {len(names)} province(s)")
         prov_gj = G.province_geojson(names)
+        job._prov_gj = prov_gj
         (job.dir / "provinces.geojson").write_text(json.dumps(prov_gj))
         job.result["provinces_geojson"] = "provinces.geojson"
         job.result["boundary_source"] = G.boundary_label()
@@ -592,6 +612,11 @@ def run(job: Job, firms_files: list[bytes]):
                     pts["dist_any_m"] = np.round(d_all, 1)
                     pts["ref_clean"] = np.where((d <= 375) & (pts.RBR >= RBR_SCAR), 1.0,
                                                 np.where((d_all > 1000) & (pts.RBR < RBR_CLEAR), 0.0, np.nan))
+                    tp = p.get("test_provinces") or []
+                    in_tp = _in_provinces(prov_gj, tp, pts.lon.values, pts.lat.values) if tp else np.zeros(len(pts), bool)
+                    if tp:   # transfer test (R43): held-out provinces give no training label
+                        pts.loc[in_tp, "ref_clean"] = np.nan
+                        job.say(f"[{tag}] transfer test: {int(in_tp.sum())} points in {', '.join(tp)} kept out of training")
                     raw_clean = pts["ref_clean"].copy()
                     pts["ref_clean"] = _match_unburned(pts, "ref_clean")
                     if (pts.ref_clean == 0).sum() < 30 and "FIREHIST" in pts:    # too strict: match without history
@@ -601,6 +626,8 @@ def run(job: Job, firms_files: list[bytes]):
                     # thresholds, so scoring on them gives every model ~100% (label leakage). The test rule
                     # uses hotspots only (burned <= 375 m; unburned > 1 km), matched the same way.
                     pts["ref_test"] = np.where(d <= 375, 1.0, np.where(d_all > 1000, 0.0, np.nan))
+                    if tp:
+                        pts.loc[in_tp, "ref_test"] = np.nan
                     pts["ref_test"] = _match_unburned(pts, "ref_test")
                     pts["is_random"] = pts.pid < p["n_valid"]        # the province-wide probability sample
                     rng = np.random.default_rng(0)
@@ -626,6 +653,7 @@ def run(job: Job, firms_files: list[bytes]):
                     else:
                         lib_info = None
                     cv_info = None
+                    pthr, prior_info = {}, {}
                     try:
                         # ---- spatial block k-fold cross-validation (R23-R24): blocks sized by the range of
                         # autocorrelation; train labels = ref_clean, test labels = ref_test (no RBR, R12)
@@ -686,13 +714,31 @@ def run(job: Job, firms_files: list[bytes]):
                             nf, nl = len(fte), len(lte)
                             res = G.compare_models(c_all.to_dict("records"), fte.to_dict("records")
                                                    + lte.to_dict("records") + rnd_dev.to_dict("records"))
-                            for m, (clf, pred) in res.items():
+                            pi_tr = float(c_all.ref.mean())
+                            for m, (clf, pred, prob) in res.items():
+                                pred = np.array(pred)
+                                if prob is not None and p.get("prior_correction", True) and len(rnd_dev) and 0 < pi_tr < 1:
+                                    # prior-shift correction (prior.py): prevalence from the random sample
+                                    prob = np.array(prob)
+                                    scar_rnd = float((rnd_dev.RBR >= RBR_SCAR).mean()) if "RBR" in rnd_dev else None
+                                    pi_hat, t, pi_em, bounded = PR.robust_threshold(prob[nf + nl:], pi_tr, scar_rnd)
+                                    pred = (prob >= t).astype(int)
+                                    pthr[m] = t
+                                    prior_info[m] = {"pi_train": round(pi_tr, 3), "pi_est": round(pi_hat, 4),
+                                                     "pi_em": round(pi_em, 4), "bounded": bounded,
+                                                     "scar_share": None if scar_rnd is None else round(scar_rnd, 4),
+                                                     "threshold": round(t, 3),
+                                                     "share_at_05": round(float(np.mean(prob[nf + nl:] >= 0.5)), 4)}
                                 if nf:
-                                    field_m[m] = H.accuracy(fte.ref.values, np.array(pred[:nf]))
+                                    field_m[m] = H.accuracy(fte.ref.values, pred[:nf])
                                 if nl:
-                                    lib_m[m] = H.accuracy(lte.ref.values, np.array(pred[nf:nf + nl]))
+                                    lib_m[m] = H.accuracy(lte.ref.values, pred[nf:nf + nl])
                                 share[m] = float(np.mean(pred[nf + nl:])) if len(rnd_dev) else None
                                 clfs[m] = clf
+                            if prior_info:
+                                job.say(f"[{tag}] prior correction: " + ", ".join(
+                                    f"{m} prevalence {v['pi_est']:.1%} -> threshold {v['threshold']:.2f} "
+                                    f"(burned share {v['share_at_05']:.0%} -> {share[m]:.0%})" for m, v in prior_info.items()))
                             job._loyo.append(dev[has_tr | has_te].assign(year=y, period=per["id"]))
                         else:
                             job.say(f"[{tag}] too few labelled points or blocks for spatial CV; RBR threshold only")
@@ -706,6 +752,13 @@ def run(job: Job, firms_files: list[bytes]):
                     scar_share = float((rnd_all.RBR >= RBR_SCAR).mean()) if len(rnd_all) else None
                     limit = max(MAX_SHARE_ABS, MAX_SHARE_X * scar_share) if scar_share is not None else None
                     implausible = {k for k, v in share.items() if limit is not None and v is not None and v > limit}
+                    # ... and so is a map that shows (almost) nothing where the image shows scars
+                    low = {k for k, v in share.items() if k not in ("fixed", "auto") and v is not None and scar_share
+                           and v < MIN_SHARE_X * scar_share}
+                    for k in low:
+                        job.say(f"[{tag}] ⚠️ {k} would map only {share[k]:.1%} as burned "
+                                f"(image shows ~{scar_share:.0%}); not used for the map")
+                    implausible |= low
                     for k in implausible:
                         if cand_m.get(k):
                             cand_m[k] = {**cand_m[k], "implausible": True, "map_share": round(share[k], 3)}
@@ -715,6 +768,9 @@ def run(job: Job, firms_files: list[bytes]):
                         if cand_m.get(k) and v is not None:
                             cand_m[k] = {**cand_m[k], "map_share": round(v, 3)}
                     ok = [k for k in cand_m if cand_m[k] and k not in implausible] or ["auto"]
+                    # a model whose prevalence estimate had to be clamped (EM failed on its posteriors)
+                    # is used only if no model's estimate stood on its own (R42)
+                    ok = [k for k in ok if not (prior_info.get(k) or {}).get("bounded")] or ok
                     best = max(ok, key=lambda k: (cand_m[k].get("kappa") if cand_m[k].get("kappa") == cand_m[k].get("kappa") else -9) if cand_m[k] else -9)
                     job.say(f"[{tag}] best method: {best} (Kappa {cand_m[best].get('kappa')}, OA {cand_m[best].get('overall_accuracy')})")
                     pts["pred_fixed"] = (pts.RBR >= p["burn_th"]).astype(int)
@@ -754,7 +810,8 @@ def run(job: Job, firms_files: list[bytes]):
                                     "th_fixed": p["burn_th"], "th_auto": th_auto,
                                     "fixed": m_fixed, "auto": m_auto, **indep,
                                     "methods": cand_m, "best": best, "scar_share": scar_share,
-                                    "label_balance": balance, "cv": cv_info, "library": lib_info, "label_rule": label_rule, "n_test": int(len(v2)) if v2 is not None else None,
+                                    "label_balance": balance, "cv": cv_info, "prior": prior_info,
+                                    "transfer_test": p.get("test_provinces") or None, "library": lib_info, "label_rule": label_rule, "n_test": int(len(v2)) if v2 is not None else None,
                                     "best_name": G.MODELS[best][0] if best in G.MODELS else
                                     (f"RBR ≥ {th_auto}" if best == "auto" else f"RBR ≥ {p['burn_th']}")})
                     job.say(f"[{tag}] Kappa fixed={m_fixed.get('kappa')}  auto(th={th_auto})={m_auto.get('kappa')}")
@@ -776,7 +833,7 @@ def run(job: Job, firms_files: list[bytes]):
 
             job.stage = "area"
             job.say(f"[{tag}] area by province ({p['stats_scale']} m tiles)")
-            burn_map = (G.classify_image(stack, clfs[best]).eq(1) if best in clfs
+            burn_map = (G.classify_image(stack, clfs[best], pthr.get(best, 0.5)).eq(1) if best in clfs
                         else stack.select("RBR").gte(p["burn_th"] if best == "fixed" else th_auto))
             cls_img = ee.Image.cat([sev, burn_map.unmask(0), G.lulc3()]) \
                 .rename(["severity", "burned_auto", "lulc"]).toByte()

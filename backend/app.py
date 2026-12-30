@@ -63,6 +63,7 @@ class Params(BaseModel):
     download_raster: bool = False
     raster_scale: int = Field(100, ge=20, le=1000)
     admin_levels: list[str] = ["district"]
+    test_provinces: list[str] = []      # transfer test (R43): provinces held out of training
 
     @field_validator("provinces")
     @classmethod
@@ -71,6 +72,13 @@ class Params(BaseModel):
         if bad or not v:
             raise ValueError(f"จังหวัดไม่ถูกต้อง: {bad}")
         return v
+
+    @model_validator(mode="after")
+    def _tp(self):
+        bad = [x for x in self.test_provinces if x not in self.provinces]
+        if bad or (self.test_provinces and len(set(self.test_provinces)) >= len(set(self.provinces))):
+            raise ValueError("จังหวัดทดสอบต้องเป็นส่วนหนึ่งของจังหวัดที่เลือก และต้องเหลือจังหวัดสำหรับฝึกอย่างน้อย 1 จังหวัด")
+        return self
 
     @model_validator(mode="after")
     def _years(self):

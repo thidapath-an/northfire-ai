@@ -137,7 +137,7 @@ def test_R13_implausible_never_chosen():
 
 def test_R14_svm_standardised():
     g = (ROOT / "backend" / "gee_engine.py").read_text()
-    assert "_standardise" in g and "G.classify_image(stack, clfs[best])" in PIPE
+    assert "_standardise" in g and "G.classify_image(stack, clfs[best]" in PIPE
 
 
 def test_R15_threshold_floor():
@@ -430,3 +430,74 @@ def test_restore_only_needed_period(tmp_path, monkeypatch):
 def test_container_has_raster_library():
     d = (ROOT / "Dockerfile").read_text()
     assert "libexpat1" in d and "import rasterio" in d
+
+
+def test_prior_em_recovers_prevalence():
+    import numpy as np, prior as PR
+    rng = np.random.default_rng(0)
+    y = rng.random(20000) < 0.08
+    s = np.where(y, rng.normal(1.2, 1, 20000), rng.normal(-1.2, 1, 20000))
+    p = 1 / (1 + np.exp(-2.4 * s))          # posterior under a 0.5 prior
+    pi = PR.em_prevalence(p, 0.5)
+    assert abs(pi - 0.08) < 0.02
+    t = PR.threshold(0.5, pi)
+    assert t > 0.5 and (p >= t).mean() < (p >= 0.5).mean()
+    assert abs(PR.threshold(0.5, 0.5) - 0.5) < 1e-9
+
+
+def test_prior_wired_into_pipeline():
+    src = (ROOT / "backend" / "pipeline.py").read_text()
+    assert "PR.robust_threshold" in src and '"prior": prior_info' in src and "pthr.get(best, 0.5)" in src
+    g = (ROOT / "backend" / "gee_engine.py").read_text()
+    assert 'setOutputMode("PROBABILITY")' in g and "gte(threshold)" in g
+
+
+def test_guide_rules():
+    h = (ROOT / "backend" / "static" / "index.html").read_text()
+    for k in ["ตรวจ 4 ข้อ", "ไฟใต้เรือนยอด", "Four checks", "Surface fire under canopy", "guideSeen()"]:
+        assert k in h, k
+
+
+def test_prior_bounded_never_empty():
+    import numpy as np, prior as PR
+    rng = np.random.default_rng(1)
+    p = np.r_[np.zeros(2400), rng.uniform(0, 0.4, 300), rng.uniform(0.5, 1, 300)]
+    pi, t, pi_em, bounded = PR.robust_threshold(p, 0.714, 0.06)
+    assert pi_em < 0.001 and bounded            # the failure seen in December 2026
+    assert 0.06 <= pi <= 0.15 and 0.02 <= t <= 0.98
+    assert (p >= t).mean() > 0.02               # the map is not empty
+
+
+def test_prior_bounded_keeps_good_estimate():
+    import numpy as np, prior as PR
+    rng = np.random.default_rng(0)
+    y = rng.random(20000) < 0.08
+    s = np.where(y, rng.normal(1.2, 1, 20000), rng.normal(-1.2, 1, 20000))
+    p = 1 / (1 + np.exp(-2.4 * s))
+    pi, t, pi_em, bounded = PR.robust_threshold(p, 0.5, 0.05)
+    assert not bounded and abs(pi - 0.08) < 0.02
+
+
+def test_low_share_rejected():
+    assert "MIN_SHARE_X" in PIPE and "PR.robust_threshold" in PIPE and "implausible |= low" in PIPE
+
+
+def test_bounded_models_last():
+    assert '.get("bounded")] or ok' in PIPE
+
+
+def test_transfer_split_by_province():
+    import numpy as np, pipeline as P
+    gj = {"features": [{"properties": {"province": "Lampang"},
+                        "geometry": {"type": "Polygon", "coordinates": [[[99, 18], [100, 18], [100, 19], [99, 19], [99, 18]]]}}]}
+    m = P._in_provinces(gj, ["Lampang"], np.array([99.5, 100.5]), np.array([18.5, 18.5]))
+    assert m.tolist() == [True, False]
+
+
+def test_transfer_wired():
+    assert 'job.params.get("test_provinces")' in PIPE and 'pts.loc[in_tp, "ref_clean"] = np.nan' in PIPE
+    assert 'pts.loc[in_tp, "ref_test"] = np.nan' in PIPE
+    a = (ROOT / "backend" / "app.py").read_text()
+    assert "test_provinces: list[str] = []" in a
+    h = (ROOT / "backend" / "static" / "index.html").read_text()
+    assert 'id="tprov"' in h and "test_provinces:" in h and "tpT:" in h

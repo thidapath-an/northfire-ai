@@ -573,28 +573,40 @@ def compare_models(train_rows: list[dict], test_rows: list[dict]) -> dict:
           {f: ((st.pstdev(v) or 1.0) if len(v) > 1 else 1.0) for f, v in vals.items()})
     for k, (_, make) in MODELS.items():
         try:
+            rows_tr, rows_te = (_standardise(train_rows, ms), _standardise(test_rows, ms)) if k == "svm" else (train_rows, test_rows)
+            trk, tek = _fc(rows_tr), _fc(rows_te, with_label=False)
+            prob = None
+            try:   # posterior P(burned): needed for the prior-shift correction of the map threshold
+                clf = make().setOutputMode("PROBABILITY").train(trk, "label", MFEAT)
+                prob = [float(x) for x in tek.classify(clf).aggregate_array("classification").getInfo()]
+                pred = [int(x >= 0.5) for x in prob]
+                _PROB.add(id(clf))
+            except Exception as e:  # noqa: BLE001  - a model without probability output keeps hard labels
+                print("model", k, "no probability output:", e)
+                clf = make().train(trk, "label", MFEAT)
+                pred = [int(round(x)) for x in tek.classify(clf).aggregate_array("classification").getInfo()]
             if k == "svm":
-                clf = make().train(_fc(_standardise(train_rows, ms)), "label", MFEAT)
-                pred = _fc(_standardise(test_rows, ms), with_label=False).classify(clf).aggregate_array("classification").getInfo()
                 _SCALERS[id(clf)] = ms
-            else:
-                clf = make().train(tr, "label", MFEAT)
-                pred = te.classify(clf).aggregate_array("classification").getInfo()
-            out[k] = (clf, [int(round(x)) for x in pred])
+            out[k] = (clf, pred, prob)
         except Exception as e:  # noqa: BLE001
             print("model", k, "failed:", e)
     return out
 
 
-def classify_image(stack: ee.Image, clf) -> ee.Image:
-    """Classify the feature stack with a model from compare_models (applying its scaler, if any)."""
+_PROB: set = set()     # ids of classifiers trained in PROBABILITY mode
+
+
+def classify_image(stack: ee.Image, clf, threshold: float = 0.5) -> ee.Image:
+    """Burned (1) / unburned (0) from a model of compare_models (applying its scaler, if any).
+    A probability model is cut at `threshold` (the prior-corrected one, see prior.py)."""
     img = stack.select(MFEAT)
     ms = _SCALERS.get(id(clf))
     if ms:
         m, s = ms
         img = img.subtract(ee.Image.constant([m[f] for f in MFEAT]).rename(MFEAT)) \
                  .divide(ee.Image.constant([s[f] for f in MFEAT]).rename(MFEAT))
-    return img.classify(clf)
+    out = img.classify(clf)
+    return out.gte(threshold).rename("classification") if id(clf) in _PROB else out
 
 
 def outline(mask: ee.Image) -> ee.Image:

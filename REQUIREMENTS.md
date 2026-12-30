@@ -58,3 +58,18 @@ Database rules are tested against PostgreSQL + PostGIS with tests/db/permissions
 - R36b Optional auto-pin: while the app is open on screen (Wake Lock), staying within 50 m for 10 min adds one draft pin at the centre of the stay; no track is stored or sent, it stops after 4 h, and every auto pin still needs the officer to complete it.
 - R37 The review queue shows where each position came from (GPS on site / quick pin / photo / map / typed / file) and how many days late it was entered, so reviewers can check late or map-picked records more closely.
 - R38 The field check of a finished job (field_db) reports accuracy on the field TEST blocks only (same grid and block size as the run); records that trained the models are listed but not scored, because they inflate accuracy (Chiang Rai–Phayao Mar 2025: 67% on training blocks vs 42% on test blocks).
+
+## R39 Prior-shift correction of the burned map
+Classifiers are trained on a balanced sample, so a 0.5 cut over-maps burned area (interpretation 2023–2025: UA burned 0.27–0.41, mapped area 1.4–2× the estimate). Models are trained in PROBABILITY mode; the burned prevalence is estimated by EM (Saerens et al. 2002) from the posteriors on the province random sample, and the map threshold is the raw posterior where the adjusted posterior equals 0.5. CV/field/library scores and the plausibility share use the same threshold. Metrics report `prior` {pi_train, pi_est, threshold, share_at_05} per model. `prior_correction: false` in params turns it off. Tests: test_prior_*.
+
+## R40 Interpretation guide
+The guide gives a 4-step decision (post image → compare → four checks → answer), explicit rules for leaf fall, surface fire under canopy, old scars, fields, shadows, cloud/smoke, water/roads, and independence; in both languages; the rules panel opens the first time. Test: test_guide_rules.
+
+## R41 Prior correction never empties a map
+Run of 29 Dec 2026: EM on Earth Engine vote fractions ran to prevalence 0 (RF, SVM, CART) and set the threshold to 1.0, so March 2024 and 2025 maps had no burned pixel. The prevalence is now bounded by the image to 1–2.5 × the visible-scar share (bounds from the 2023–2025 interpretation, where the area-adjusted burned share was 1.4–2.1 × the scar share), the threshold is the random-sample quantile for that share (0.02–0.98), and any model map below ¼ of the visible-scar share is rejected like an over-mapped one. Metrics report pi_em, bounded and scar_share. Tests: test_prior_bounded_*, test_low_share_rejected.
+
+## R42 Prefer models whose prevalence estimate stands on its own
+Run of 29 Dec 2026 (2): in March 2023 SVM's EM estimate was clamped to the upper bound and SVM was still chosen, mapping 389,000 ha against ~229,000 ha estimated by interpretation. A model whose estimate was clamped (`bounded`) is now chosen only when no other model's estimate stood unclamped. Test: test_bounded_models_last.
+
+## R43 Cross-province transfer test
+`test_provinces` (step 4, "ทดสอบข้ามจังหวัด") holds provinces out of training entirely: their points get no training or model-selection label, every ฟป.1 report inside them is field test (none trains), and training points within one block size of those reports are removed as usual. The map still covers all selected provinces; metrics carry `transfer_test`. The API refuses test provinces outside the selection or leaving no training province. Tests: test_transfer_*.
