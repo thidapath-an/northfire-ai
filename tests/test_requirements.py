@@ -501,3 +501,17 @@ def test_transfer_wired():
     assert "test_provinces: list[str] = []" in a
     h = (ROOT / "backend" / "static" / "index.html").read_text()
     assert 'id="tprov"' in h and "test_provinces:" in h and "tpT:" in h
+
+
+def test_R44_blind_interpretation_controls():
+    h = (ROOT / "backend" / "static" / "index.html").read_text()
+    # the question and the guide state the 60 m circle and the >= 50 % rule, in both languages
+    assert "at least half (≥ 50%) of the 60 m reference circle" in h
+    assert "อย่างน้อยครึ่งหนึ่ง (≥ 50%) ของวงกลมอ้างอิง 60 ม." in h
+    assert "centre pixel" not in h and "hotspots nearby" not in h
+    # outside joint review, hotspot, high-resolution and Planet controls are not offered and are switched off
+    assert 'concat(RV?[["hr","🔍",L2.imHr]]' in h
+    assert '${RV?`<button class="chip ${V.hs?"on":""}" id="lHs">' in h
+    assert 'if(!RV&&(V.hs||V.img==="hr"' in h
+    # the comparison inset draws the true 60 m circle and 240 m ring, not a fixed-size dot
+    assert "window.cmpMarker=L.layerGroup" in h and "#cmpBox:after" not in h

@@ -367,7 +367,7 @@ body.labeling #layers{display:none}
 #labGuide ol{margin:8px 0;padding:0 12px 0 30px}#labGuide li{margin:4px 0;line-height:1.45}
 #cmpBox{position:absolute;z-index:690;left:150px;top:14px;width:34%;height:44%;border:3px solid #fff;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px #0004}
 #cmpMap{width:100%;height:100%}.chipimg{image-rendering:auto;box-shadow:0 0 0 2px #fff8}#cmpT{position:absolute;z-index:1000;left:8px;top:8px;background:#1f1a17cc;color:#fff;font-size:12px;padding:3px 8px;border-radius:6px}
-#cmpBox:after{content:"";position:absolute;z-index:999;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:3px solid var(--mk,#facc15);box-shadow:0 0 0 2px #0008;border-radius:50%}
+
 #labbar .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px}
 #labbar .bt{display:flex;gap:8px}
 #labbar .bt button{flex:1;padding:12px 8px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;font-weight:700}
@@ -1797,6 +1797,18 @@ async function planetShow(){
   $("#plMsg")&&($("#plMsg").textContent="🛰️ PlanetScope "+nm.replace(/_mosaic$/,"").replace(/_/g," "));
 }
 let labMarker=null, cmpMap=null, cmpLayer=null, chipLayer=null, cmpChip=null;
+// the comparison inset shows the same 60 m circle and 240 m ring as the main map, to scale
+function rings(p,mc){ const o={fill:false,interactive:false,pane:"markerPane"};   // above the image chip
+  return [L.circle([p.lat,p.lon],{...o,radius:30,color:"#000",weight:6,opacity:.55}),L.circle([p.lat,p.lon],{...o,radius:30,color:mc,weight:3.5}),
+    L.circle([p.lat,p.lon],{...o,radius:120,color:"#000",weight:3,opacity:.4,dashArray:"6 6"}),L.circle([p.lat,p.lon],{...o,radius:120,color:mc,weight:1.8,dashArray:"6 6"})]; }
+function drawCmpMarker(){
+  if(!cmpMap) return;
+  if(window.cmpMarker) cmpMap.removeLayer(window.cmpMarker);
+  const p=V.sess&&V.sess.points&&V.sess.points[V.i]; if(!p) return;
+  window.cmpMarker=L.layerGroup(rings(p,MK())).addTo(cmpMap);
+  // the inset map is created while hidden: refresh its vector layer to its real size, or the ring is clipped
+  cmpMap.invalidateSize(); cmpMap.fire("moveend");
+}
 // sharp, fast image chips (1.6 km) around the point: one small request each, cached on the server
 const CHIP_M=800;
 function chipBounds(p){ const dl=CHIP_M/111320, dn=CHIP_M/(111320*Math.cos(p.lat*Math.PI/180)); return [[p.lat-dl,p.lon-dn],[p.lat+dl,p.lon+dn]]; }
@@ -1818,12 +1830,12 @@ function compare(on){
   if(!on){ box.hidden=true; return; }
   box.hidden=false; const l=S.res.layers.find(x=>x.id===V.tag);
   if(!cmpMap){ cmpMap=L.map("cmpMap",{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false});
-    map.on("move zoom",()=>{ if(V.cmp) cmpMap.setView(map.getCenter(),map.getZoom(),{animate:false}); }); }
+    map.on("move zoom",()=>{ if(V.cmp) cmpMap.setView(map.getCenter(),map.getZoom(),{animate:false}); }); map.on("moveend zoomend",()=>{ if(V.cmp) cmpMap.fire("moveend"); }); }
   if(cmpLayer) cmpMap.removeLayer(cmpLayer);
   cmpLayer=L.tileLayer(V.img==="pre"?l.post_fc_tiles:l.pre_fc_tiles).addTo(cmpMap);
   $("#cmpT").textContent=V.img==="pre"?t("lab").cmpPost:t("lab").cmpPre;
   if(V.sess&&labMarker) showChip(V.sess.points[V.i]);
-  setTimeout(()=>{ cmpMap.invalidateSize(); cmpMap.setView(map.getCenter(),map.getZoom(),{animate:false}); },50);
+  setTimeout(()=>{ cmpMap.invalidateSize(); cmpMap.setView(map.getCenter(),map.getZoom(),{animate:false}); drawCmpMarker(); },50);
 }
 function gotoPoint(fly){
   const P=V.sess.points, p=P[V.i], mine=V.sess.labels, cur=mine[p.pid]&&mine[p.pid].label, L2=t("lab");
@@ -1833,6 +1845,7 @@ function gotoPoint(fly){
   const mc=MK(); document.documentElement.style.setProperty("--mk",mc);
   labMarker=L.layerGroup([L.circle([p.lat,p.lon],{radius:30,color:"#000",weight:6,opacity:.55,fill:false}),L.circle([p.lat,p.lon],{radius:30,color:mc,weight:3.5,fill:false}),
     L.circle([p.lat,p.lon],{radius:120,color:"#000",weight:3,opacity:.4,dashArray:"6 6",fill:false}),L.circle([p.lat,p.lon],{radius:120,color:mc,weight:1.8,dashArray:"6 6",fill:false})]).addTo(map);
+  if(cmpMap&&V.cmp) setTimeout(drawCmpMarker,60);
   fly?map.flyTo([p.lat,p.lon],15,{duration:1}):map.setView([p.lat,p.lon],Math.max(map.getZoom(),14),{animate:true});
   const sens=lay.sensor==="S2"?"Sentinel-2 · 10 m":lay.sensor==="L57"?"Landsat 5/7 · 30 m":"Landsat 8/9 · 30 m";
   const RV=V.rev?V.rev.ans[p.pid]||[]:null;

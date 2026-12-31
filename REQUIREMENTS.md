@@ -73,3 +73,6 @@ Run of 29 Dec 2026 (2): in March 2023 SVM's EM estimate was clamped to the upper
 
 ## R43 Cross-province transfer test
 `test_provinces` (step 4, "ทดสอบข้ามจังหวัด") holds provinces out of training entirely: their points get no training or model-selection label, every ฟป.1 report inside them is field test (none trains), and training points within one block size of those reports are removed as usual. The map still covers all selected provinces; metrics carry `transfer_test`. The API refuses test provinces outside the selection or leaving no training province. Tests: test_transfer_*.
+
+## R44 Blind interpretation shows only what the reference rule uses
+Audit of 31 Dec 2026: the guide asked about the "centre pixel", one tip said burn scars usually have hotspots nearby, and the hotspot, high-resolution and Planet buttons stayed available while interpreting. Now the question and step 1 name the 60 m reference circle and the ≥ 50 % rule (Thai and English); outside joint review the hotspot, high-resolution and Planet controls are hidden and switched off (map layers were already off); the pre/post comparison inset draws the same 60 m circle and 240 m ring as the main map instead of a fixed-size dot. Test: test_R44_blind_interpretation_controls.
