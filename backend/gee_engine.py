@@ -401,8 +401,11 @@ def inspect_point(img, lon, lat) -> dict:
     return {k: (round(x, 4) if isinstance(x, float) else x) for k, x in v.items()}
 
 
+TILE_TRIES = 7   # with the long back-off on HTTP 429 a tile may wait about 9 min before giving up
+
+
 def download_geotiff(img: ee.Image, region: ee.Geometry, scale: int, out_path: Path,
-                     nodata: float, dtype: str, progress=None, workers: int = 6,
+                     nodata: float, dtype: str, progress=None, workers: int = 3,
                      max_side_px: int = 1024) -> Path:
     """Tile the region, pull each tile with getDownloadURL, mosaic with rasterio."""
     import rasterio
@@ -427,7 +430,8 @@ def download_geotiff(img: ee.Image, region: ee.Geometry, scale: int, out_path: P
         if not region.intersects(cell, 10).getInfo():
             return None
         last = None
-        for attempt in range(4):
+        for attempt in range(TILE_TRIES):
+            busy = False
             try:   # a fresh URL each try; connect 15 s, at most 180 s without data
                 url = img.clip(cell).getDownloadURL({"region": cell, "scale": scale,
                                                      "crs": "EPSG:32647", "format": "GEO_TIFF"})
@@ -436,10 +440,13 @@ def download_geotiff(img: ee.Image, region: ee.Geometry, scale: int, out_path: P
                     p.write_bytes(r.content)
                     return p
                 last = f"HTTP {r.status_code}"
+                busy = r.status_code in (429, 503)
             except Exception as e:  # noqa: BLE001
                 last = str(e)[:150]
-            time.sleep(3 * (attempt + 1))
-        raise RuntimeError(f"tile {i} failed after 4 tries: {last}")
+                busy = "429" in last or "Too Many Requests" in last or "quota" in last.lower()
+            # Earth Engine says "too many requests": back off much longer before the next try
+            time.sleep((20 if busy else 3) * (attempt + 1))
+        raise RuntimeError(f"tile {i} failed after {TILE_TRIES} tries: {last}")
 
     done, paths = 0, []
     with ThreadPoolExecutor(workers) as ex:
