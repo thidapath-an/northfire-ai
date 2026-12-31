@@ -515,3 +515,15 @@ def test_R44_blind_interpretation_controls():
     assert 'if(!RV&&(V.hs||V.img==="hr"' in h
     # the comparison inset draws the true 60 m circle and 240 m ring, not a fixed-size dot
     assert "window.cmpMarker=L.layerGroup" in h and "#cmpBox:after" not in h
+
+
+def test_R45_field_paired_file():
+    s = (ROOT / "backend" / "pipeline.py").read_text()
+    # each report keeps its id and date through the evaluation
+    assert 'ev["rec_id"]' in s and 'ev["rec_date"]' in s
+    # every classifier's 0/1 output on the field test records is kept, with its score and 0.5 result
+    assert "field_pred[m] = pred[:nf]" in s and "field_prob[m] = np.array(prob)[:nf]" in s
+    assert 'fp["pred05_" + m]' in s and 'fp["score_" + m]' in s
+    # RBR at both thresholds, block id and the selected method sit on the same rows; the file is written per period
+    assert '"rbr_fixed"' in s and '"rbr_auto"' in s and '"block_id": CV.block_ids(' in s and '"pred_selected"' in s
+    assert 'field_paired_{tag}.csv' in s and "paired field file not written" in s

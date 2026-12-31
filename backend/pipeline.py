@@ -394,6 +394,8 @@ def _field_for_period(job, tag, field_all, per, img_pts, block_km: float = 5.0):
             return none, none
         ev = ev.dropna(subset=G.MFEAT)
         ev["ref"] = f.ref.values[ev.pid.astype(int).values]
+        ev["rec_id"] = (f["id"].astype(str).values if "id" in f else np.arange(len(f)).astype(str))[ev.pid.astype(int).values]
+        ev["rec_date"] = pd.to_datetime(f["date"]).dt.strftime("%Y-%m-%d").values[ev.pid.astype(int).values]
         ev["source"] = "field"
         tp = job.params.get("test_provinces") or []
         if tp:   # transfer test (R43): every report in the held-out provinces is test, the rest train
@@ -585,6 +587,7 @@ def run(job: Job, firms_files: list[bytes]):
             # ---- validation + auto threshold
             th_auto, m_fixed, m_auto, hs_pts = p["burn_th"], {}, {}, []
             clfs, best = {}, "auto"
+            field_pred, field_prob = {}, {}
             if hs is not None:
                 job.stage = "validate"
                 t0, t1 = pd.Timestamp(per["pre"][1]), pd.Timestamp(per["post"][0])
@@ -712,6 +715,7 @@ def run(job: Job, firms_files: list[bytes]):
                             if len(ftr):
                                 job.say(f"[{tag}] field + interpreted records added to training: {len(ftr)}")
                             nf, nl = len(fte), len(lte)
+                            field_pred, field_prob = {}, {}
                             res = G.compare_models(c_all.to_dict("records"), fte.to_dict("records")
                                                    + lte.to_dict("records") + rnd_dev.to_dict("records"))
                             pi_tr = float(c_all.ref.mean())
@@ -731,6 +735,9 @@ def run(job: Job, firms_files: list[bytes]):
                                                      "share_at_05": round(float(np.mean(prob[nf + nl:] >= 0.5)), 4)}
                                 if nf:
                                     field_m[m] = H.accuracy(fte.ref.values, pred[:nf])
+                                    field_pred[m] = pred[:nf]
+                                    if prob is not None:
+                                        field_prob[m] = np.array(prob)[:nf]
                                 if nl:
                                     lib_m[m] = H.accuracy(lte.ref.values, pred[nf:nf + nl])
                                 share[m] = float(np.mean(pred[nf + nl:])) if len(rnd_dev) else None
@@ -800,6 +807,27 @@ def run(job: Job, firms_files: list[bytes]):
                     if len(fte):
                         field_m["fixed"] = H.accuracy(fte.ref.values, (fte.RBR >= p["burn_th"]).astype(int).values)
                         field_m["auto"] = H.accuracy(fte.ref.values, (fte.RBR >= th_auto).astype(int).values)
+                        try:
+                            fp = pd.DataFrame({"rec_id": fte.get("rec_id", pd.Series(range(len(fte)))).values,
+                                               "rec_date": fte.get("rec_date", pd.Series([""] * len(fte))).values,
+                                               "lon": fte.lon.values, "lat": fte.lat.values, "ref": fte.ref.values,
+                                               "block_id": CV.block_ids(fte.lon.values, fte.lat.values, bkm),
+                                               "block_km": round(float(bkm), 2), "RBR": fte.RBR.values,
+                                               "rbr_fixed": (fte.RBR >= p["burn_th"]).astype(int).values,
+                                               "rbr_auto": (fte.RBR >= th_auto).astype(int).values,
+                                               "th_auto": th_auto, "selected": best})
+                            for m, v in field_pred.items():
+                                fp["pred_" + m] = np.asarray(v).astype(int)
+                                if m in field_prob:
+                                    fp["score_" + m] = np.round(field_prob[m], 4)
+                                    fp["pred05_" + m] = (field_prob[m] >= 0.5).astype(int)
+                                if m in pthr:
+                                    fp["th_" + m] = round(float(pthr[m]), 4)
+                            fp["pred_selected"] = fp["pred_" + best] if "pred_" + best in fp else fp["rbr_auto"]
+                            fp.insert(0, "period", per["id"]); fp.insert(0, "year", y)
+                            fp.to_csv(job.dir / f"field_paired_{tag}.csv", index=False)
+                        except Exception as e:  # noqa: BLE001
+                            job.say(f"[{tag}] ⚠️ paired field file not written: {e}")
                         fb = field_m.get(best) or {}
                         job.say(f"[{tag}] field test ({len(fte)} records, never used in training): "
                                 f"OA {fb.get('overall_accuracy')} for {best}")
