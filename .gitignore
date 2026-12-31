@@ -12,3 +12,7 @@ backend/data/
 
 *.save
 backend/boundaries/cache_geob_adm12.json
+
+# per-point interpretation data (do not publish)
+score_semantics*.csv
+check_score_semantics.py
