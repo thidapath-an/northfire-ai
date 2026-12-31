@@ -93,6 +93,7 @@ def test_R8_import_ids_unique_and_stable(monkeypatch):
     class R: status_code, text = 201, ""
     monkeypatch.setattr(requests, "post", lambda *a, **k: (sent.append(k["json"]), R())[1])
     monkeypatch.setattr(C, "SUPABASE_URL", "http://x"); monkeypatch.setattr(supa, "_h", lambda e=None: {})
+    monkeypatch.setattr(supa, "select", lambda *a, **k: [])
     plots.import_rows(df, "u", "src")
     ids = [r["id"] for b in sent for r in b]
     assert len(ids) == len(set(ids)) == 2
@@ -527,3 +528,36 @@ def test_R45_field_paired_file():
     # RBR at both thresholds, block id and the selected method sit on the same rows; the file is written per period
     assert '"rbr_fixed"' in s and '"rbr_auto"' in s and '"block_id": CV.block_ids(' in s and '"pred_selected"' in s
     assert 'field_paired_{tag}.csv' in s and "paired field file not written" in s
+
+
+def test_R46_reimport_skips_duplicates(monkeypatch):
+    import plots, supa, config as C, requests
+    stored = [{"id": "imp-old1", "lat": 18.5, "lon": 99.5, "observed_at": "2026-03-10T05:00:00+00:00",
+               "status": "burned", "note": "32103-69-7 · a"},
+              {"id": "imp-old2", "lat": 18.7, "lon": 99.7, "observed_at": "2026-03-11T05:00:00+00:00",
+               "status": "burned", "note": ""}]
+    df = pd.DataFrame({"latitude": [18.50005, 18.5, 18.70010, 18.8, 18.5],
+                       "longitude": [99.50005, 99.5, 99.70010, 99.8, 99.5],
+                       "ref": [1, 1, 1, 1, 0],
+                       "date": pd.to_datetime(["2026-03-10", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-10"]),
+                       "note": ["32103-69-7 · revised", "32103-69-8 · b", "no number", "new", "32103-69-9 · c"]})
+    sent = []
+    class R: status_code, text = 201, ""
+    monkeypatch.setattr(requests, "post", lambda *a, **k: (sent.append(k["json"]), R())[1])
+    monkeypatch.setattr(C, "SUPABASE_URL", "http://x"); monkeypatch.setattr(supa, "_h", lambda e=None: {})
+    monkeypatch.setattr(supa, "select", lambda *a, **k: stored)
+    out = plots.import_rows(df, "u", "src_v2")
+    rows = [r for b in sent for r in b]
+    # same report again (7 m away, same day, status and report number) and a record with no number: skipped
+    assert out["duplicates"] == 2 and out["imported"] == 3 and len(rows) == 3
+    kept = {(round(r["lat"], 5), r["note"][:10]) for r in rows}
+    # another report number at the same place and day, a new place, and a different status stay
+    assert (18.5, "32103-69-8") in kept and (18.8, "new") in kept and (18.5, "32103-69-9") in kept
+    # if the check cannot run, nothing is imported
+    sent.clear()
+    def boom(*a, **k): raise RuntimeError("offline")
+    monkeypatch.setattr(supa, "select", boom)
+    import pytest
+    with pytest.raises(ValueError):
+        plots.import_rows(df, "u", "src_v2")
+    assert sent == []
