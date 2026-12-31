@@ -303,7 +303,7 @@ function draftMarkers(seq){      // every quick pin as a numbered dot on the min
    A web app gets GPS only while it is open on screen (iOS/Android stop it in the background), so the
    screen is kept on with the Wake Lock API. Only the centre of each stay is kept, as a draft pin;
    the track itself is never stored or sent. */
-const AP={on:false,watch:null,anchor:null,since:0,pts:[],pinned:false,n:0,lock:null,started:0,tick:null};
+const AP={on:false,watch:null,anchor:null,since:0,pts:[],out:[],pinned:false,n:0,lock:null,started:0,tick:null};
 const AP_R=50, AP_MIN=10, AP_MAXH=4;
 const distM=(a,b,c,d)=>{ const k=111320, x=(d-b)*k*Math.cos(a*Math.PI/180), y=(c-a)*k; return Math.hypot(x,y); };
 async function apWake(){ try{ if("wakeLock" in navigator){ AP.lock=await navigator.wakeLock.request("screen"); } else toast(t("apNoWake"),5000); }catch(e){ toast(t("apNoWake"),5000); } }
@@ -318,15 +318,21 @@ async function apPin(){
 }
 function apFix(p){
   if(p.coords.accuracy>50) return;                          // too vague to decide anything
-  const q={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
-  if(!AP.anchor||distM(AP.anchor.lat,AP.anchor.lon,q.lat,q.lon)>AP_R){ AP.anchor=q; AP.since=Date.now(); AP.pts=[q]; AP.pinned=false; }
-  else { AP.pts.push(q); if(AP.pts.length>200) AP.pts.shift();
-    if(!AP.pinned&&Date.now()-AP.since>=AP_MIN*60000) apPin(); }
+  const q={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};
+  // The stay is judged against the running centre of its fixes, not the first fix, and a new stay
+  // starts only after 3 fixes in a row fall outside 50 m: one noisy fix no longer restarts the clock.
+  const c=AP.pts.length?{lat:AP.pts.reduce((s,x)=>s+x.lat,0)/AP.pts.length,lon:AP.pts.reduce((s,x)=>s+x.lon,0)/AP.pts.length}:null;
+  if(!c){ AP.anchor=q; AP.since=q.t; AP.pts=[q]; AP.out=[]; AP.pinned=false; apShow(); return; }
+  if(distM(c.lat,c.lon,q.lat,q.lon)>AP_R){
+    AP.out=(AP.out||[]).concat([q]);
+    if(AP.out.length>=3){ AP.anchor=AP.out[0]; AP.since=AP.out[0].t; AP.pts=AP.out; AP.out=[]; AP.pinned=false; }
+  } else { AP.out=[]; AP.pts.push(q); if(AP.pts.length>200) AP.pts.shift();
+    if(!AP.pinned&&q.t-AP.since>=AP_MIN*60000) apPin(); }
   apShow();
 }
 function apStart(){
   if(!window.isSecureContext||!navigator.geolocation){ toast(t("gpsSec"),4000); $("#autoPin").checked=false; return; }
-  Object.assign(AP,{on:true,anchor:null,pts:[],pinned:false,n:0,started:Date.now()});
+  Object.assign(AP,{on:true,anchor:null,pts:[],out:[],pinned:false,n:0,started:Date.now()});
   AP.watch=navigator.geolocation.watchPosition(apFix,()=>{}, {enableHighAccuracy:true,maximumAge:5000,timeout:60000});
   AP.tick=setInterval(()=>{ apShow(); if(Date.now()-AP.started>AP_MAXH*3600000){ apStop(); toast(t("apStop"),5000); } },30000);
   apWake(); apShow();
